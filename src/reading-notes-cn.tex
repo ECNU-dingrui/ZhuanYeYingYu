@@ -1,0 +1,74 @@
+\documentclass[11pt,a4paper]{ctexart}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{setspace}
+
+\definecolor{accent}{HTML}{14507E}
+\definecolor{muted}{HTML}{5A6B7D}
+
+\hypersetup{
+  hidelinks,
+  pdftitle={阅读心得：A Survey on Deep Learning-Based LiDAR Place Recognition},
+  pdfauthor={丁锐（71295902014）}
+}
+
+\titleformat{\section}
+  {\large\bfseries\color{accent}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.0ex plus 0.2ex minus 0.1ex}{0.4ex}
+
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.35em}
+\linespread{1.28}
+\setlist[itemize]{leftmargin=2.2em, itemsep=0.15em, topsep=0.2em}
+
+\pagestyle{plain}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries 读《A Survey on Deep Learning-Based LiDAR Place Recognition》心得}\\[0.7em]
+  {\normalsize 学号：71295902014 \quad 姓名：丁锐 \quad 专业：软件工程 \quad 课程：专业英语}\\[0.25em]
+  {\small\color{muted} 2026 年 12 月}
+\end{center}
+
+\vspace{-0.2em}
+{\color{accent}\hrule height 0.8pt}
+\vspace{0.3em}
+
+{\small\noindent\textbf{论文信息：} Jiang, W.; Si, S.; Xue, H.; Nie, Y.; Xiao, Z.; Zhu, Q.; Xiao, L.
+\emph{A Survey on Deep Learning-Based LiDAR Place Recognition}.
+\emph{Artif. Intell. Auton. Syst.} 2025, 2, 0003. DOI: 10.55092/aias20250003.}
+
+\section{论文概览}
+
+这篇论文由国防科技创新研究院、哈尔滨工程大学和国防科技大学的学者合作完成，是一篇围绕“基于深度学习的 LiDAR 位置识别（DL-LPR）”展开的系统综述。全文整理了 151 篇参考文献，但没有提出新的算法模型，而是回答三个问题：DL-LPR 要解决什么问题、现有方法如何分类、未来还缺什么。作者最核心的组织方式是提出一种“由粗到细”的分类框架：先按输入数据结构（representation）把方法分为原始 3D 点云、2D 投影、3D 体素和语义信息四类，再在每个类别内部按网络架构进一步细分。这种写法把看似庞杂的模型家族整理成了一张清晰的地图。
+
+\section{研究内容与方法}
+
+论文首先界定了“位置”的两种真值标准：一种基于距离，例如 PointNetVLAD 在训练时以 10 m 为正样本、50 m 为负样本，测试时 25 m 内视为识别成功；另一种基于重叠率，例如 OverlapNet 和 OT 以 0.3 为阈值。随后，作者把 DL-LPR 系统拆成数据预处理、位置建模、位置建图和置信度生成四个模块，其中位置建模由局部特征提取和局部特征聚合组成，是方法差异的主要来源。
+
+在主体部分，论文按四类输入表示展开。原始 3D 点云路线包括 PointNet 及其增强、点卷积、图卷积和 Transformer；2D 投影路线包括球面投影（距离图像和全景图）、BEV、柱面、Sinogram 与混合投影；3D 体素路线包括笛卡尔体素、球形体素、3D NDT 和动态体素；语义路线则分为传统卷积和图卷积两类。每一类都给出了代表性模型和关键设计。之后，论文总结了 Ford Campus、KITTI、NCLT、Oxford RobotCar、SemanticKITTI、MulRan、Wild-Places 等 10 个常用数据集，并从识别精度、鲁棒性、泛化能力和算法效率四个维度讨论评价指标。例如，Oxford 上 MinkLoc3Dv2 的 AR@1\% 达到 99.10，但从 KITTI 迁移到 Ford Campus 时多种方法的 F1 都出现下降，说明跨数据集泛化仍然困难。
+
+\section{主要收获}
+
+第一，我最大的收获是理解了 \textbf{输入表示对网络设计的决定性作用}。同一帧点云，如果投影成 2D 图像，就可以用成熟的 2D 卷积和 Transformer；如果体素化，就能使用稀疏 3D 卷积；如果保持原始点集，就需要 PointNet、点卷积或图卷积这类能处理无序集合的模块。表示不仅决定网络结构，也决定了信息保留、计算开销和对视角变化的敏感程度。这让我意识到，做算法设计时不能只盯着模型结构，还要先想清楚“数据以什么形式被表示”。
+
+第二，\textbf{评价 DL-LPR 不能只看单一准确率}。论文从精度、鲁棒性、泛化能力和效率四个维度评估方法，并指出遮挡、视角变化、不同数据集和不同 LiDAR 型号都会显著影响结果。例如在 KITTI 序列 00 上，视角变化会让 LPD-Net 的最大 F1 从 0.814 降到 0.765；而轻量模型 FPET-Net 只有 1.77 M 参数、7.6 ms 运行时间，却能在部分指标上超过更大的模型。这提醒我，真实机器人部署是一个多目标权衡问题，“榜单第一”不等于“最适合部署”。
+
+第三，论文把挑战归纳为泛化不足、鲁棒性退化和实时性不足三类，并对应提出跨场景、跨 LiDAR、时序融合、多模态融合、轻量化和模型压缩等方向。这些挑战不是孤立的技术点，而是长期、大规模、高动态应用共同带来的系统性问题。
+
+\section{思考与评价}
+
+这篇综述的优点在于结构清晰、覆盖全面，尤其是“表示优先”的分类方式非常有启发性；数据集、指标和实验结果的汇总也具有较高的参考价值。它的不足也比较明显：综述本身不做新实验，结论依赖不同论文各自报告的数值，而这些工作在预处理、真值定义和评价协议上并不完全一致，因此数字之间不一定可以直接比较；此外，非结构化场景和跨 LiDAR 类型的研究仍然较少，领域发展也很快，综述难以完全跟上最新进展。
+
+结合我的软件工程专业背景，我认为这篇论文提供的方法论同样适用于其他 AI 系统：先分析输入数据的表示形式，再选择与之匹配的模型结构，最后用多维指标评估效果。这种“表示—模型—评价”的分析框架，比记住某个具体模型的网络结构更有长期价值。
+
+\section{结语}
+
+总体而言，这篇综述回答了 DL-LPR 的三个核心问题：它要做什么、现有方法如何组织、未来还缺什么。通过阅读，我不仅了解了 LiDAR 位置识别的技术版图，也学会了从输入表示的角度理解深度学习系统的设计取舍。这种结构化阅读和批判性思考的能力，正是专业英语课程和软件工程研究都很需要的。
+
+\end{document}

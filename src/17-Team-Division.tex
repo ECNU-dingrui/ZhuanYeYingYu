@@ -1,0 +1,247 @@
+\documentclass[11pt,a4paper]{ctexart}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{caption}
+
+\definecolor{accent}{HTML}{14507E}
+\definecolor{muted}{HTML}{5A6B7D}
+
+\hypersetup{
+  hidelinks,
+  pdftitle={第 17 组分工说明},
+  pdfauthor={第 17 组}
+}
+
+\titleformat{\section}
+  {\large\bfseries\color{accent}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.1ex plus 0.2ex minus 0.1ex}{0.45ex}
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{accent}}{\thesubsection.}{0.45em}{}
+\titlespacing*{\subsection}{0pt}{0.8ex plus 0.15ex minus 0.1ex}{0.3ex}
+
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.35em}
+\linespread{1.28}
+\setlist[itemize]{leftmargin=2.2em, itemsep=0.12em, topsep=0.15em}
+\setlist[enumerate]{leftmargin=2.2em, itemsep=0.12em, topsep=0.15em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{5pt}
+
+\pagestyle{plain}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries 第 17 组分工说明}\\[0.65em]
+  {\normalsize 课程：专业英语}\\[0.15em]
+  {\normalsize 论文：A Survey on Deep Learning-Based LiDAR Place Recognition}\\[0.25em]
+  {\small\color{muted} 小组成员：丁锐、刘昊明、张九思}
+\end{center}
+
+\vspace{-0.2em}
+{\color{accent}\hrule height 0.8pt}
+\vspace{0.3em}
+
+\begin{center}
+\begin{minipage}{0.92\linewidth}
+\small
+\textbf{论文：}A Survey on Deep Learning-Based LiDAR Place Recognition\\
+\textbf{成果清单：}论文原文、论文中文翻译稿、英文PPT、个人阅读心得
+\end{minipage}
+\end{center}
+
+% ======================================================================
+\section{总体分工原则}
+
+本次作业以“共同理解论文、分工制作材料、合并排练汇报”为原则。三名成员按照论文结构进行自然分工，同时每人承担一项横向公共任务，确保工作量大致均衡：
+
+\begin{itemize}
+\item \textbf{丁锐（组长 / 背景与表示部分）}：负责论文整体框架、研究背景、系统流程与“输入表示”第一部分，同时负责 PPT 统筹与最终合并。
+\item \textbf{刘昊明（方法与证据部分）}：负责四类表示中的方法细节、代表性模型、数据集与评价指标，同时负责中文翻译稿的校对与术语统一。
+\item \textbf{张九思（问题与展望部分）}：负责研究挑战、未来趋势、批判性评价与 Q\&A 预案，同时负责讲解稿、个人心得模板整合及排练把控。
+\end{itemize}
+
+三人的文字贡献比例约为 \textbf{34\% : 33\% : 33\%}；PPT 制作、讲稿撰写与口头汇报按“各自负责板块”共同完成。
+
+% ======================================================================
+\section{丁锐的具体工作与贡献}
+
+\subsection{角色定位}
+组长；负责“背景知识 + 表示总览”板块，并统筹 PPT 结构与最终提交材料。
+
+\subsection{具体任务}
+\begin{enumerate}
+\item \textbf{论文精读与结构拆解}
+  \begin{itemize}
+  \item 通读论文第 1--2 节（Introduction、Related background）。
+  \item 梳理论文的核心定位：这是一篇综述（survey），不是提出新算法；核心分类轴是输入数据结构（representation）加网络架构的“由粗到细”分类。
+  \item 整理“位置（place）”的两种定义：基于距离的度量（10 m / 50 m / 25 m）与基于重叠率的度量（0.3 阈值）。
+  \end{itemize}
+\item \textbf{背景与系统流程讲解内容}
+  \begin{itemize}
+  \item 整理 PR、VPR、RPR、LPR 的区别，以及 LiDAR 用于户外位置识别的优势。
+  \item 梳理 DL-LPR 发展时间线：2009 NDT $\rightarrow$ 2017 2D 投影与 PointNet $\rightarrow$ 2018 PointNetVLAD $\rightarrow$ 当前 DL-LPR 成为主流。
+  \item 绘制 DL-LPR 四模块系统流程：数据预处理 $\rightarrow$ 位置建模（局部特征提取 + 局部特征聚合）$\rightarrow$ 位置建图 $\rightarrow$ 置信度生成。
+  \end{itemize}
+\item \textbf{“输入表示”总览部分}
+  \begin{itemize}
+  \item 制作第 7 页的四类表示对比表：原始 3D 点云、2D 投影、3D 体素、语义信息。
+  \item 提炼“表示决定网络家族”的核心观点，为后续三页方法讲解作铺垫。
+  \end{itemize}
+\item \textbf{项目统筹}
+  \begin{itemize}
+  \item 统一 PPT 视觉风格（配色、字号、页眉页脚、页数编号）。
+  \item 汇总 B、C 提供的文字与图表，检查页码、目录、术语是否一致。
+  \item 负责最终 PPT、讲稿、分工说明、心得文件的归档与命名检查。
+  \end{itemize}
+\end{enumerate}
+
+\subsection{主要贡献}
+\begin{itemize}
+\item 确立整篇汇报的“综述定位 + 表示主线”，避免把综述讲成单篇算法论文。
+\item 完成 PPT 第 1--5 页、第 7 页的内容与版式设计。
+\item 统一全组术语（DL-LPR、representation、descriptor、loop closure、re-localization 等）。
+\item 负责最终材料合并与提交前检查。
+\end{itemize}
+
+% ======================================================================
+\section{刘昊明的具体工作与贡献}
+
+\subsection{角色定位}
+方法梳理与证据整理负责人；负责四类输入表示中的方法分类、代表性模型、数据集和评价指标。
+
+\subsection{具体任务}
+\begin{enumerate}
+\item \textbf{四类表示的方法梳理}
+  \begin{itemize}
+  \item \textbf{原始 3D 点云}（第 8 页）：整理 PointNet 及其增强、点卷积、图卷积、Transformer 四条子路线，以及 PointNetVLAD、LPD-Net、SOE-Net、DH3D、DAGC、EPC-Net、PPT-Net、HiTPR、FPET-Net 等代表模型。
+  \item \textbf{2D 投影}（第 9 页）：整理球面投影（RI 的 PBID/PBEA、全景图）、BEV、柱面、Sinogram/RING、混合投影五类，以及 OverlapNet、SeqOT、BEVPlace、DiSCO、DeepRING、FusionVLAD、CVTNet 等模型。
+  \item \textbf{3D 体素}（第 10 页）：整理笛卡尔体素（3D SP-Conv、点-体素、注意力）、球形体素、3D NDT、动态体素四类，以及 MinkLoc3D、MinkLoc3Dv2、TransLoc3D、SVT-Net、LCDNet、SpoxelNet、NDT-Transformer、GeoLCR 等模型。
+  \item \textbf{语义}（第 11 页）：整理传统卷积路线（SegMap、Locus、PADLoC、PSE-Match）与图卷积路线（SG-PR、SC-LPR）的区别与优缺点。
+  \end{itemize}
+\item \textbf{表示对比与实验证据}
+  \begin{itemize}
+  \item 汇总第 12 页四类表示的优缺点与适用场景。
+  \item 整理第 14 页评价指标：精度（P/R/F1/AUC/AR@1\%/AR@1/EP）、鲁棒性、泛化能力、效率（参数量与运行时间）。
+  \item 整理第 15 页证据表：Oxford 上的 AR@1\%、KITTI 序列 00 遮挡/视角变化前后 F1、KITTI $\rightarrow$ Ford Campus 泛化 F1、典型模型参数量与推理时间。
+  \end{itemize}
+\item \textbf{数据集整理}
+  \begin{itemize}
+  \item 整理第 13 页 10 个常用数据集：Ford Campus、KITTI、NCLT、Oxford RobotCar、In-House、SemanticKITTI、MulRan、KITTI-360、Haomo、Wild-Places，按“经典结构化 / 语义与多模态 / 困难与非结构化”分类呈现。
+  \end{itemize}
+\item \textbf{中文翻译稿校对}
+  \begin{itemize}
+  \item 对照英文原文校对中文翻译稿中的术语、公式和表格数据。
+  \item 重点检查：模型年份、数据集名称、AR/F1 数值、方法分类归属是否与原文一致。
+  \item 统一英文缩写首次出现时的中文写法。
+  \end{itemize}
+\end{enumerate}
+
+\subsection{主要贡献}
+\begin{itemize}
+\item 完成 PPT 第 8--15 页的核心方法、数据集与证据内容。
+\item 提供准确的对比表格和实验数字，支撑“没有单一赢家”的结论。
+\item 作为翻译稿校对负责人，降低中文版本中的术语与数据错误。
+\item 在 Q\&A 环节主要负责方法与实验数据类问题。
+\end{itemize}
+
+% ======================================================================
+\section{张九思的具体工作与贡献}
+
+\subsection{角色定位}
+问题分析与表达负责人；负责挑战、未来趋势、批判性评价，以及讲解稿撰写与排练组织。
+
+\subsection{具体任务}
+\begin{enumerate}
+\item \textbf{挑战与未来趋势梳理}
+  \begin{itemize}
+  \item 整理第 6 页五大核心挑战：视角变化、外观变化、感知混淆、遮挡、实时性。
+  \item 整理第 16 页长期/大规模/高动态环境下的三类挑战：
+    \begin{itemize}
+    \item 泛化不足：结构化场景间、结构化与非结构化间、不同 LiDAR 类型间；
+    \item 鲁棒性退化：动态遮挡、环境（雨雪雾尘）污染、单传感器局限；
+    \item 实时性不足：模型复杂度与算力矛盾、特征图规模与搜索空间增长。
+    \end{itemize}
+  \item 整理第 17 页未来方向：跨场景/非结构化/跨 LiDAR 泛化；时序融合与多模态融合；轻量化、模型压缩、位置与地图压缩表示。
+  \end{itemize}
+\item \textbf{批判性评价与结论}
+  \begin{itemize}
+  \item 总结第 18 页的优点、局限与个人收获：分类轴清晰、覆盖全面、多维评价；但无新实验、协议不一致、非结构化数据稀缺。
+  \item 提炼第 19 页三句话结论：DL-LPR 做什么、综述如何组织、还缺什么。
+  \end{itemize}
+\item \textbf{讲解稿与排练}
+  \begin{itemize}
+  \item 编写 \texttt{05-Presentation-Scripts-CN.md}，按 20 页逐页写出口语化中文讲稿，并标注时间、记忆关键词和 Q\&A 预案。
+  \item 根据讲稿时长控制整体汇报节奏，确保正文控制在 16--18 分钟。
+  \item 组织至少两轮组内试讲，记录卡顿点和超时页，提出删减/补充建议。
+  \end{itemize}
+\item \textbf{心得与提交材料协助}
+  \begin{itemize}
+  \item 汇总并统一各位成员的阅读心得格式，检查是否符合“每人 1--2 页、学号-姓名命名”的要求。
+  \item 协助检查最终文件命名：组号-文献题目.ppt、组号-文献文件、组号-文献文件中文、学号-姓名心得。
+  \end{itemize}
+\end{enumerate}
+
+\subsection{主要贡献}
+\begin{itemize}
+\item 完成 PPT 第 6 页、第 16--19 页的内容设计。
+\item 撰写完整中文讲解稿与 Q\&A 预案，保证汇报可以脱稿或半脱稿进行。
+\item 从“批判性阅读”角度补充综述的局限与启示，提升汇报深度。
+\item 负责排练组织与时间把控，并在 Q\&A 中主要回应挑战与趋势类问题。
+\end{itemize}
+
+% ======================================================================
+\section{共同完成的工作}
+
+\begin{enumerate}
+\item \textbf{论文选读与讨论}：三人共同通读论文，确定以“representation（输入表示）”作为汇报主线，并统一四类表示的讲法。
+\item \textbf{PPT 联审}：每人负责的页面完成后，由另外两人交叉检查文字准确性、版面溢出、术语一致性。
+\item \textbf{试讲与 Q\&A 演练}：三人共同准备至少 6 个常见问题（见讲解稿末尾 Q\&A 预案），并分配主答人。
+\item \textbf{最终提交检查}：共同核对组号、文件名、页数、字体嵌入、PDF/PPT 版本以及心得文件命名。
+\end{enumerate}
+
+% ======================================================================
+\section{时间安排}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}p{1.9cm}Xp{4.2cm}@{}}
+\toprule
+阶段 & 主要任务 & 负责人 \\
+\midrule
+第 1 天 & 通读论文、确定结构与分工 & 丁锐主持，全体 \\
+第 2--3 天 & 各自整理负责的正文内容与图表 & 丁锐 / 刘昊明 / 张九思 \\
+第 4 天 & 合并 PPT 初稿、校对术语与数据 & 丁锐统筹，刘昊明校对 \\
+第 5 天 & 撰写讲解稿、准备 Q\&A & 张九思主笔，全体补充 \\
+第 6 天 & 组内试讲、修改版面与时长 & 全体，张九思记录 \\
+第 7 天 & 最终检查与提交 & 丁锐统筹 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+\section{贡献声明}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}p{1.1cm}p{2.0cm}p{2.2cm}Xp{1.5cm}@{}}
+\toprule
+成员 & 姓名 & 学号 & 负责板块 & 贡献占比 \\
+\midrule
+A & 丁锐 & 71295902014 & 背景、系统流程、表示总览、PPT 统筹 & 34\% \\
+B & 刘昊明 & 71295902037 & 四类方法、数据集、指标与证据、翻译校对 & 33\% \\
+C & 张九思 & 71295902095 & 挑战与趋势、批判评价、讲稿与排练 & 33\% \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent{\small\color{muted} 说明：以上分工按论文内容板块划分，三人均参与论文讨论、试讲与最终检查。}
+
+\end{document}

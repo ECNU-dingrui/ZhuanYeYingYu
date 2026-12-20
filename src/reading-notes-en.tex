@@ -1,0 +1,75 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{FandolSong-Regular.otf}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\definecolor{accent}{HTML}{14507E}
+\definecolor{muted}{HTML}{5A6B7D}
+
+\hypersetup{
+  hidelinks,
+  pdftitle={Reading Notes: A Survey on Deep Learning-Based LiDAR Place Recognition},
+  pdfauthor={Ding Rui (71295902014)}
+}
+
+\titleformat{\section}
+  {\large\bfseries\color{accent}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.0ex plus 0.2ex minus 0.1ex}{0.4ex}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\linespread{1.20}
+\setlist[itemize]{leftmargin=1.6em, itemsep=0.15em, topsep=0.2em}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Reading Notes on\\[0.15em]
+   A Survey on Deep Learning-Based\\[0.1em] LiDAR Place Recognition}\\[0.7em]
+  {\normalsize Student ID: 71295902014 \quad Name: Ding Rui}\\[0.12em]
+  {\normalsize Major: Software Engineering \quad Course: Professional English}\\[0.25em]
+  {\small\color{muted} December 2026}
+\end{center}
+
+\vspace{-0.2em}
+{\color{accent}\hrule height 0.8pt}
+\vspace{0.3em}
+
+{\small\noindent\textbf{Paper:} Jiang, W.; Si, S.; Xue, H.; Nie, Y.; Xiao, Z.; Zhu, Q.; Xiao, L.
+\emph{A Survey on Deep Learning-Based LiDAR Place Recognition}.
+\emph{Artif. Intell. Auton. Syst.} 2025, 2, 0003. DOI: 10.55092/aias20250003.}
+
+\section{Overview of the Paper}
+
+This paper, by researchers from the Defense Innovation Institute, Harbin Engineering University and the National University of Defense Technology, is a systematic survey of deep learning-based LiDAR place recognition (DL-LPR). It organizes 151 references but does not propose a new algorithm. Instead, it answers three questions: what DL-LPR is meant to solve, how existing methods should be classified, and what is still missing. Its central organizing idea is a coarse-to-fine taxonomy: methods are first grouped by the structure of their input representation --- raw 3D point clouds, 2D projections, 3D voxels and semantic information --- and then subdivided by network architecture. This turns a crowded model landscape into a readable map.
+
+\section{Methodology and Main Content}
+
+The survey begins by defining two ground-truth conventions for ``the same place''. The distance-based convention, used by PointNetVLAD, treats pairs within 10 m as positive and pairs more than 50 m apart as negative during training, and accepts a retrieval within 25 m at test time. The overlap-based convention, used by OverlapNet and OT, uses an overlap threshold of 0.3. The authors then decompose a DL-LPR system into four modules: data preprocessing, place modeling, place mapping and confidence generation. Place modeling, consisting of local feature extraction and local feature aggregation, is where most architectural variation occurs.
+
+The main body reviews methods along the four input families. Raw 3D point clouds cover PointNet and its enhancements, point convolution, graph convolution and Transformers. 2D projections include spherical projection (range and panoramic images), BEV, cylindrical, sinogram and hybrid projections. 3D voxels include Cartesian voxels, spherical voxels, 3D NDT and dynamic voxelization. Semantic methods are divided into conventional-convolution and graph-convolution pipelines. Representative models are listed for each branch. The survey also summarizes ten datasets --- including Ford Campus, KITTI, NCLT, Oxford RobotCar, SemanticKITTI, MulRan and Wild-Places --- and evaluates methods along four axes: recognition accuracy, robustness, generalization ability and algorithmic efficiency. For example, MinkLoc3Dv2 reaches 99.10 AR@1\% on Oxford, while several methods lose F1 when transferred from KITTI to Ford Campus, showing that cross-dataset generalization remains difficult.
+
+\section{Key Takeaways}
+
+My first takeaway is the decisive role of \textbf{input representation}. The same point cloud can be projected into a 2D image and processed by mature 2D convolutions or Transformers, voxelized for sparse 3D convolution, or kept as an unordered point set for PointNet-like, point-convolution or graph modules. Representation determines not only the backbone family but also information preservation, computational cost and sensitivity to viewpoint changes. Good algorithm design therefore starts by asking how data should be represented, not only how the network should be built.
+
+Second, \textbf{DL-LPR cannot be judged by a single accuracy number}. The survey evaluates accuracy, robustness, generalization and efficiency together, and shows that occlusion, viewpoint variation, dataset shifts and different LiDAR models all change the outcome. On KITTI sequence 00, for instance, viewpoint variation lowers LPD-Net's maximum F1 from 0.814 to 0.765. Meanwhile FPET-Net uses only 1.77 M parameters and 7.6 ms per run, yet remains competitive. For a real robot, deployment is a multi-objective trade-off rather than a leaderboard race.
+
+Third, the challenges are grouped into insufficient generalization, degraded robustness and limited real-time performance. The proposed directions --- cross-scene and cross-LiDAR adaptation, temporal and multi-modal fusion, lightweight design and model compression --- are not isolated tricks but responses to long-term, large-scale and highly dynamic operation.
+
+\section{Critical Assessment}
+
+The strengths of this survey are its clear structure, broad coverage and especially its representation-first taxonomy, which is a reusable way to read a fast-moving field. Its limitations are also visible: it conducts no new experiments, so its conclusions rely on numbers reported by different papers under different preprocessing, ground-truth conventions and evaluation protocols. The reported numbers are therefore not always directly comparable. Unstructured scenes and cross-LiDAR studies are still scarce. For my own software engineering studies, the ``representation--model--evaluation'' lens is valuable beyond LiDAR: analyze how the input is represented, choose a matching architecture, and evaluate with multiple complementary metrics.
+
+\section{Conclusion}
+
+In summary, the survey answers what DL-LPR does, how the field is organized, and what remains open. It gave me both a technical map of LiDAR place recognition and a structured way to think about representation choices in deep learning systems.
+
+\end{document}

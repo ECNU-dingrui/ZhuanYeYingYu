@@ -1,0 +1,805 @@
+% !TEX program = xelatex
+% 编译方式：xelatex main.tex （建议连续编译两次以生成目录与交叉引用）
+\documentclass[UTF8,a4paper,11pt]{ctexart}
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,longtable,array,tabularx,multirow}
+\usepackage{pdflscape}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\captionsetup{font=small,labelsep=quad}
+\setlist[itemize]{leftmargin=2em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=2em,itemsep=2pt,topsep=3pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2pt}
+\setlength{\emergencystretch}{2em}
+
+\newcommand{\origfig}[2]{%
+  \begin{center}
+  \fbox{\begin{minipage}{0.88\linewidth}
+  \centering\small 【原文图 #1】#2\\[2pt]
+  （图略，请参见原文对应图）
+  \end{minipage}}
+  \end{center}
+}
+
+\title{基于深度学习的 LiDAR 位置识别综述\\[4pt]\large（中文翻译稿）}
+\author{原文作者：Weizhong Jiang, Shubin Si, Hanzhang Xue,\\ Yiming Nie, Zhipeng Xiao, Qi Zhu, Liang Xiao}
+\date{原文出处：\textit{Artif. Intell. Auton. Syst.} 2025, 2, 0003\\
+DOI: \url{https://doi.org/10.55092/aias20250003}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+基于 LiDAR 的位置识别（LiDAR-based Place Recognition, LPR）技术处理 3D LiDAR 点云，并将其编码为特征描述符，使移动机器人能够识别曾经到访过的位置。该能力支撑回环检测和重定位等关键任务。随着深度学习的快速发展，基于深度学习的 LiDAR 位置识别（Deep Learning-based LiDAR Place Recognition, DL-LPR）已成为该领域的主流研究方向。然而，现有关于 DL-LPR 的综述范围仍然有限。为填补这一空白，本文聚焦 DL-LPR，介绍其核心概念、系统结构和应用；提出一种“由粗到细”的分类框架，从输入数据结构和模型架构两个维度对现有方法进行系统归类与综述；总结常用数据集和性能评价指标，并对代表性方法进行性能比较；最后深入分析 DL-LPR 在长期、大规模、动态等复杂环境下面临的挑战，并给出未来发展趋势的见解。
+
+\medskip
+\noindent\textbf{关键词：}位置识别；LiDAR；深度学习；移动机器人；导航；重定位；回环检测
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ======================================================================
+\section{引言}
+
+位置识别（Place Recognition, PR）的核心原理是：根据传感器采集的环境数据，在全局位置特征数据库或地图中识别出当前位置。作为移动机器人全局定位技术的一部分，PR 增强了导航与定位系统，在同时定位与建图（SLAM）中的回环检测和长期导航中的重定位等任务中起关键作用[1]。这些功能有助于减小累积定位误差，保证定位鲁棒性[2]。
+
+按传感器类型，PR 技术主要分为视觉位置识别（Visual-based Place Recognition, VPR）、雷达位置识别（Radar-based Place Recognition, RPR）和基于 LiDAR 的位置识别（LPR）。本文关注 PR 的户外应用。VPR 利用相机捕获颜色、纹理等丰富环境特征，但对光照变化敏感，限制了其在户外场景中的效果。相比之下，毫米波雷达对雨、雾、灰尘等恶劣天气更鲁棒，但雷达系统数据覆盖稀疏且易受噪声影响，阻碍了 RPR 在户外应用中的成熟。LiDAR 作用距离更远、测距精度高、对光照波动鲁棒，已成为移动机器人户外位置识别更可靠的解决方案。因此，本文从实用角度聚焦 LPR 的最新进展。关于 VPR 和 RPR 的详细讨论，读者可参考相关综述[1, 3, 4, 5, 6, 7, 8, 9]，这超出了本文范围。
+
+2009 年，Magnusson 等人[10]提出基于正态分布变换（Normal Distributions Transform, NDT）[11]的 3D LPR 方案，这是一种依赖手工特征的基于特征的方法。2012 年深度学习复兴，其标志是 ImageNet[13]图像分类挑战赛的成功，图像处理和自然语言处理等领域取得显著进展。然而，深度学习在 LPR 中的应用相对滞后，原因是早期神经网络（尤其是基于 2D 卷积的网络）是为图像和文本等相对规则的结构化数据设计的，不能直接应用于稀疏、无序的 3D LiDAR 点云。因此，2017 年之前大多数 LPR 研究集中于传统方法，如基于直方图的特征[10, 14, 15]、基于关键点的特征[16, 17]和基于线段的特征[18]，这些方法依赖数学模型进行统计分析或数据结构变换，以生成局部或全局位置描述符。
+
+2017 年，Yin 等人[19]使用神经网络从 3D 点云的 2D 投影中提取特征用于回环检测，标志着最早的基于深度学习的 LPR 方案之一。同年，Qi 等人[20]提出 PointNet，一种用于处理 3D 点云的神经网络模型。PointNet 最初面向 3D 目标检测和分割，提供了从 3D 点云中提取特征的高效框架，并解决了点云置换不变性问题，推动了深度学习在 3D 点云处理中的应用。2018 年，Mikaela 等人[21]提出 PointNetVLAD，首个能够直接处理 3D 点云的 DL-LPR 模型。它使用 PointNet 提取局部特征，性能可与传统方法相媲美。此后，DL-LPR 技术不断发展，在多个基准数据集上的效率和精度均超越传统方法。尽管 2018 年之后仍提出了 Scan Context[22, 23]、LiDAR-IRIS[24]、语义拓扑描述符[25]和二进制图像指纹[26]等经典手工 LPR 方法，但 DL-LPR 已成为 LPR 研究的主导方法，涌现出大量深度学习模型。
+
+尽管取得了这些进展，目前仍缺乏关于 DL-LPR 的全面综述文章。现有综述[1, 2, 27, 28]未能提供该技术的完整概述。为填补这一空白，本文对 DL-LPR 方法进行系统综述，深入考察各技术分支及其当前研究现状。
+
+\origfig{1}{DL-LPR 中的数据流与相应技术路线。在 DL-LPR 研究中，3D LiDAR 点云通常被预处理为各种数据结构，如 2D 投影、3D 体素和语义分割标签；需要针对不同输入数据类型设计相应的神经网络模型进行特征编码，从而形成四条不同的技术路线。}
+
+一个 DL-LPR 系统由若干关键部分组成：输入数据、神经网络模型、损失函数、评价指标和数据集。其中，神经网络模型架构的设计与输入数据结构密切相关。例如，Yin 等人[19]使用 2D 卷积，因为其输入数据是结构化的 2D 图像；而 PointNetVLAD[21]由于采用基于 PointNet 的特征提取模块，可以直接处理 3D 点云。在 3D 目标检测[29]和分类[30]等任务中，常使用 2D 多视角投影和体素化等预处理技术来减小数据规模并使数据规则化。此外，语义分割技术[31]可以从 3D 点云中提取更详细的语义信息。由于点云稀疏，表示为图结构更合适，而图结构适合图神经网络处理。这些预处理方法已被引入 DL-LPR 领域，使输入数据类型不再局限于原始 3D 点云。不同输入数据结构的特点总结于表~\ref{tab:input-structure}。
+
+\begin{table}[htbp]
+\centering
+\caption{位置编码网络输入的数据结构及其特点}
+\label{tab:input-structure}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}p{1.8cm}p{1.1cm}p{2.4cm}Xp{3.0cm}@{}}
+\toprule
+结构类型 & 数据量 & 结构特点 & 包含信息 & 其他 \\
+\midrule
+3D 点云 & 大 & 稀疏、无序 & 细粒度场景信息 & 对视角变化敏感 \\
+2D 投影 & 小 & 紧凑、有序 & 保留几何结构信息，但有一定信息损失 & 便于设计旋转不变性 \\
+3D 体素 & 小 & 稀疏、有序，便于检索 & 存在信息损失 & 精度和效率依赖具体方法 \\
+语义信息 & 小 & 稀疏，适合构建图 & 包含高层信息，丢失低层信息 & 对视角变化敏感；精度和效率依赖语义提取方法 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+因此，本文根据输入数据结构将现有 DL-LPR 方法分为四大类：基于原始 3D 点云的方法、基于 2D 投影的方法、基于 3D 体素化的方法和基于语义数据的方法。相应的数据流变化如图 1 所示。然而，仅按输入数据结构分类会过度简化 DL-LPR 模型的多样性，因为同一类别内的方法在网络架构上可能差异很大。理解这些差异对于设计更高效的模型至关重要。为此，本文进一步考虑网络架构差异对分类进行细化，从“由粗到细”的视角对 DL-LPR 研究进行全面综述。
+
+本文主要贡献如下：
+\begin{enumerate}
+\item 提出由粗到细的分类策略，从输入数据结构和模型网络架构两个层面对现有 DL-LPR 方法进行系统总结与分析。
+\item 梳理 DL-LPR 系统的核心组成，包括关键研究问题、常用数据集及其特点；并对代表性 DL-LPR 方法进行详细分析与评估，重点关注位置识别精度、泛化能力和实时性能。
+\item 讨论未来 DL-LPR 研究的挑战，特别是面向长期、大规模、高动态应用，并结合新兴技术和方法的进展探讨发展趋势。
+\end{enumerate}
+
+\origfig{2}{典型 DL-LPR 系统示例。典型 DL-LPR 系统包括点云数据库构建、数据预处理、特征编码和特征匹配等核心模块。}
+
+本文结构如下：第 1 节介绍 DL-LPR 背景；第 2 节介绍所提出的分类方法，总结关键研究问题，并按照由粗到细的分类策略系统梳理和分析 DL-LPR 方法；第 3 节回顾常用数据集和性能评价指标；第 4 节讨论长期、大规模、高动态环境下的挑战和发展趋势；第 5 节总结全文。
+
+% ======================================================================
+\section{DL-LPR 相关背景}
+
+本节按照 DL-LPR 系统的典型流程（图 2），梳理本研究中 PR、LPR 和 DL-LPR 的定义，抽象 DL-LPR 系统的组成，并讨论 DL-LPR 与相关应用的关系与区别。
+
+\subsection{“位置（Place）”的概念}
+
+DL-LPR 研究的核心是“位置”概念。学术界对“位置”的定义主要有两种视角。
+
+第一种定义受海马体“位置细胞（place cells）”启发。O'Keefe 和 Dostrovsky[32]发现，当动物重新到访曾经遇到的位置时，这些细胞会被激活。即使在变化的环境中，这些细胞也能利用外部视觉地标和自身运动估计更新位置信息。当动物返回同一位置时，细胞会再次激活，因此被称为“位置细胞”。Lowry 等人[3]据此提出，“位置”既可以是一个精确的点（如 GPS 坐标），也可以是一个连续或离散的区域；区域边界由机器人时间步、行驶距离或场景外观等标准确定。当机器人行驶一定距离，或当前观察场景与前一场景差异显著时，可识别出一个新位置[9]。
+
+第二种定义基于动物大脑中的“空间视图细胞（spatial view cells）”。研究表明，当动物观察环境的特定区域时，如果其视野与先前观察有重叠，空间视图细胞会被激活，而与空间位置无关。Garg 等人[7]将这一概念应用于 VPR，将位置识别定义为：若两次观察的视野重叠超过一定阈值——同时考虑度量距离和观察方向——则认为两个位置是同一位置。
+
+在 DL-LPR 研究中，这两种定义对应两类不同的真值度量标准：基于距离和基于重叠率。
+
+\begin{enumerate}
+\item \textbf{基于距离的度量}：在 PointNetVLAD[21]等工作中，以距离作为度量标准。训练时，通用横轴墨卡托（UTM）坐标下距离 10 m 以内的点云对视为正样本，坐标距离超过 50 m 的点云对视为负样本；在位置识别阶段，若检索到的点云与查询帧的 UTM 距离小于等于 25 m，则认为识别成功。该方法与第一种“位置”定义一致。
+\item \textbf{基于重叠率的度量}：在 OverlapNet[33, 34]等工作中，作者使用自定义重叠率定义样本关系。训练时，重叠率大于 0.3 的点云对视为正样本，小于 0.3 的视为负样本；识别阶段，若检索到的点云与查询帧的重叠率超过 0.3，则认为位置识别成功。该方法与第二种“位置”定义一致。
+\end{enumerate}
+
+\subsection{DL-LPR 的定义}
+
+在 PR 和 LPR 定义的基础上，本文将 DL-LPR 定义为：移动机器人利用车载 LiDAR 传感器观察环境，并采用深度学习技术处理数据；机器人学习能够有效表示场景中位置的全局特征描述符，从而通过在特征空间中检索或匹配这些描述符来识别曾经到访的位置。
+
+\subsection{DL-LPR 的系统架构}
+
+借鉴 Barros 等人[9]的 VPR 系统架构并结合图 2，可导出 DL-LPR 系统架构，系统模块之间的逻辑关系如图 3 所示。
+
+\begin{enumerate}
+\item \textbf{数据预处理模块}：将 3D 点云转换为适合后续网络处理的结构。常见预处理方法如图 1 所示。
+\item \textbf{位置建模模块}：将传感器数据或预处理数据映射到特征描述符空间。其核心是位置特征编码网络，通常包括两个子模块：局部特征提取和局部特征聚合。
+\item \textbf{位置建图模块}：组织和存储位置建模模块输出的全局特征描述符，构建场景特征地图。地图形式可以是数据库、拓扑地图或拓扑-度量地图；在 DL-LPR 中最常使用基于数据库的特征地图。
+\item \textbf{置信度生成模块}：对全局特征描述符执行匹配或最近邻搜索。根据相似度度量（如距离或重叠率），找出特征地图中与查询帧最接近或重叠度最高的描述符，其对应位置被视为候选匹配。
+\end{enumerate}
+
+\origfig{3}{DL-LPR 的系统组成。借鉴视觉位置识别系统的典型架构，DL-LPR 系统可划分为四个核心模块：数据预处理（包括数据集构建）、位置建模（以特征编码为中心）、场景建图（构建特征数据库和查询库）以及置信度生成（基于特征匹配）。}
+
+\subsection{DL-LPR 与其他任务的关系}
+
+在算法和应用层面，DL-LPR 与检索、回归、回环检测[151]和重定位等任务密切相关，关系如图 4 所示。
+
+在算法层面，当 DL-LPR 系统构建的位置特征地图表示为数据库时，DL-LPR 任务本质上成为数据检索任务，检索任务的研究可用于搜索 DL-LPR 特征描述符。反之，当 DL-LPR 模型输出连续值（如相似度分数）时，该任务可视为回归任务。
+
+在应用层面，DL-LPR 用于移动机器人自主导航与定位中的回环检测和重定位的位置估计。关键区别在于：位置识别通常不估计机器人当前位姿，而回环检测和重定位需要位置和准确位姿信息。此外，对于位置识别和重定位任务，搜索/匹配空间是预先构建的场景特征地图，空间尺度固定；而回环检测任务的搜索/匹配空间位于历史帧内，其规模随任务推进而增大[35]。
+
+\origfig{4}{DL-LPR 与其他任务的关系。在算法设计层面，DL-LPR 涉及检索与回归方法的选择，这取决于系统输出格式是离散特征描述符还是连续相似度度量；在应用层面，DL-LPR 是回环检测和重定位等关键机器人导航任务的计算基础。}
+
+% ======================================================================
+\section{DL-LPR 研究现状}
+
+本节介绍文献分类方法，概述当前研究解决的关键问题，然后按照该分类总结现有研究。
+
+如图 3 所示，DL-LPR 系统的核心是位置建模模块，其中心是位置特征编码网络。该网络通常由两个主要部分组成：局部特征提取模块和局部特征聚合模块。输入数据首先由局部特征提取模块处理，再由局部特征聚合模块聚合为全局特征描述符。
+
+如前所述，网络结构设计与输入数据密切相关。DL-LPR 在网络设计层面的变化主要体现在局部特征提取模块，而局部特征聚合方法总体上更加标准化（见表 2--表 5）。因此，本文提出的由粗到细分类方法主要关注 DL-LPR 模型的局部特征提取模块。
+
+\subsection{分类方法}
+
+本文将当前 DL-LPR 研究分为数据结构和模型网络结构两个层级，二者之间是由粗到细的递进关系。
+
+在数据结构层面，DL-LPR 方法按输入数据结构分为：基于原始 3D 点云、基于 2D 投影、基于 3D 体素和基于语义数据的方法；再根据数据变换方法的具体实现细节细分。在网络结构层面，每个大类中的模型根据网络架构异同进一步细分。这种两级分类方法能够全面系统地总结现有 DL-LPR 方法，详细分类方案如图 5 所示。
+
+\origfig{5}{DL-LPR 方法分类。}
+
+\subsection{关键问题}
+
+基于文献综述，当前 DL-LPR 方法主要应对以下关键挑战：视角变化、同一位置的外观变化、不同位置间的感知混淆、遮挡以及实时性。解决这些问题对提升 DL-LPR 系统整体性能至关重要。
+
+\begin{enumerate}
+\item \textbf{视角变化}：移动机器人在真实环境中运行时，可能从不同角度观察同一位置。由于观测数据随视角变化，且训练数据无法覆盖所有可能角度，模型可能将同一位置的不同视角误判为不同位置，这一问题称为视角变化。
+\item \textbf{同一位置的外观变化}：季节变化、天气条件和道路施工等因素会导致同一位置外观变化。这些变化可能使模型将同一位置误判为不同位置，从而对模型表达能力和鲁棒性提出更高要求。
+\item \textbf{不同位置间的感知混淆}：在高速公路、走廊、桥梁等环境中，位置的几何结构可能高度相似，模型容易将不同位置误判为同一位置，凸显了模型区分结构重复环境能力的重要性。
+\item \textbf{遮挡}：场景中的动态物体会阻挡部分区域被 LiDAR 传感器扫描，造成遮挡。这些物体位置可能变化，导致观测数据分布发生变化，而这些变化在训练中可能未遇到，对模型鲁棒性提出额外要求。
+\item \textbf{实时性}：实时性对模型在真实平台部署至关重要。复杂网络架构通常计算复杂度更高，难以满足实时要求。因此，在不牺牲精度的前提下降低模型结构复杂度已成为关键研究方向。
+\end{enumerate}
+
+\subsection{基于原始 3D 点云的方法}
+
+这类方法的关键特点是直接以原始 3D 点云为输入。然而，由于 3D 点云稀疏、独立且无序，直接应用传统 2D 卷积技术具有挑战性[36]。在 DL-LPR 中，通常利用 PointNet[20]及其改进变体作为局部特征提取骨干网络来应对这一挑战。此外，多种深度学习方法被引入以增强 3D 点云特征提取。按局部特征提取网络的核心组件，基于原始 3D 点云的方法可细分为 PointNet 及其增强变体、基于点卷积的方法、基于图卷积的方法和基于 Transformer 的方法。代表性模型及关键属性见表 2。
+
+\subsubsection{PointNet 及其增强方法}
+
+PointNet[20]的核心架构由多层感知机（MLP）和最大池化层组成，其 T-Net 设计保证对 3D 点云排列的不变性。尽管有这些优势，PointNet 仍存在局限，如跨尺度局部特征提取困难、缺乏视角不变性以及计算复杂度相对较高。
+
+PointNetVLAD[21]使用 PointNet 从 3D 点云提取局部特征，但继承了 PointNet 的许多局限。为解决这些问题，若干模型在保留 PointNet 整体架构的同时进行了改进。例如，PCAN[37]在 PointNet 后加入注意力机制对局部特征加权，但忽略了点与其邻域之间的关系，导致计算复杂度较高[38]。LPD-Net[39]和 SeqLPD[40]在 PointNet 架构中嵌入自适应局部特征提取模块，增强细粒度特征提取。图 6 对比了它们与 PointNet 的架构。
+
+研究表明，局部 3D 特征描述符通常比全局特征具有更好的泛化性[41, 42]。在此基础上，Zhou 等人[43]使用 PointNet 学习 3D 局部深度描述符用于回环检测。SOE-Net[45]受图像处理中 SIFT 方向编码[44]的启发，将 PointSIFT[46]的方向编码单元引入 PointNet，并使用自注意力机制[47]捕获长程依赖，从而改善逐点特征表达和对视角变化的鲁棒性。
+
+部分模型偏离了原始 PointNet 架构，如 DAGC[38]和 RPR-Net[48]。DAGC 仅保留 T-Net 结构，结合双注意力机制和残差图卷积，增强对点关系的挖掘。RPR-Net 保留 PointNet 的 MLP，并引入具有旋转不变性和注意力机制的 ARIConv 模块。
+
+\origfig{6}{基于 PointNet 的局部特征提取方法示例：(a) PointNet 架构；(b) LPD-Net 架构。}
+
+\subsubsection{基于点卷积的方法}
+
+在 DL-LPR 中，逐点卷积方法如 FlexConv[49]和 KPConv[50]被广泛使用。DH3D[51]采用堆叠的 FlexConv 层和 SENet[52]，融合多级空间上下文和通道特征相关性，形成局部特征描述符。
+
+为提高对旋转、平移等变换的鲁棒性，Lin 等人[53]采用 EPN[54]或 E2PN[55]，构建 SE(3) 等变网络，从 3D 点云学习具有 SE(3) 不变性质的全局特征描述符。EPN 的核心 SPConv 基于 KPConv 的 SE(3) 等变群卷积，E2PN 是 EPN 的轻量版本。KPPR[56]简化 KPConv 构建具有类似 ResNet 结构的局部特征提取网络以提升性能。
+
+\subsubsection{基于图卷积的方法}
+
+DL-LPR 模型中的常用图卷积方法包括 EdgeConv[57]及其变体。LPD-Net[39]和 SeqLPD[40]使用图卷积网络在特征空间和笛卡尔空间聚合点云信息。DAGC[38]中的残差图卷积模块基于 EdgeConv，聚合多级邻域点特征。PPT-Net[58]在每个 Pyramid Point Transformer（PPT）模块前加入图嵌入层，以 EdgeConv 为核心，进一步挖掘几何结构。HiBi-GCN[36]使用分层双向图卷积网络从稀疏 3D 点云学习特征，改善位置表示。
+
+然而，随着通道数和邻居数增加，EdgeConv 的内存消耗会上升，且在特征空间中重新计算 k 近邻（k-NN）图会增加计算成本。为此，Hui 等人[59]在 EPC-Net 中提出 ProxyConv，在空间域构建 k-NN 图，通过保持图静态并用代理点替换 k-NN 点来降低计算成本。
+
+\subsubsection{基于 Transformer 的方法}
+
+Transformer 最初为自然语言处理开发，其自注意力机制革新了计算机视觉任务[48]。近期研究将 Transformer 模型引入 DL-LPR 领域，推动了该方向的发展。
+
+PPT-Net[58]采用 Pyramid Point Transformers 捕获不同分辨率点云局部特征之间的空间关系。为解决传统逐点自注意力的局限，作者引入分组自注意力模块，改进了模型中的 Transformer 模块。HiTPR[61]采用包含短程和长程 Transformer 模块的分层架构，改善相邻点相关性学习并捕获全局上下文依赖。Ye 等人[60]在 FPET-Net 中提出轻量级点级 Transformer，从特征点中高效提取局部特征。
+
+\subsubsection{小结}
+
+基于原始 3D 点云的方法已从相对简单的 PointNet 架构演进到更复杂的模型，其驱动力包括：改进局部特征编码、增强对视角变化的鲁棒性以及提高网络效率。近期研究越来越多地结合注意力机制和 Transformer 架构来改进点卷积、图卷积等关键组件。
+
+\begin{landscape}
+\scriptsize
+\begin{longtable}{@{}p{1.8cm}p{2.6cm}p{1.0cm}p{4.2cm}p{3.0cm}p{3.6cm}p{1.3cm}p{4.0cm}@{}}
+\caption{基于原始 3D 点云的代表性方法}\label{tab:raw-pointcloud}\\
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endfirsthead
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+PointNet 及增强 & PointNetVLAD[21] & 2018 & PointNet[20] & NetVLAD[150] & Lazy-Triplet / Quadruplet & 距离 & Oxford, In-house \\
+PointNet 及增强 & PCAN[37] & 2019 & Attention + PointNet & NetVLAD & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+PointNet 及增强 & LPD-Net[39] & 2019 & PointNet + GNN & NetVLAD & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+PointNet 及增强 & SeqLPD[40] & 2019 & PointNet + GNN & NetVLAD & Lazy-Quadruplet & 距离 & In-house \\
+PointNet 及增强 & SOE-Net[45] & 2019 & Attention + 改进 PointNet & NetVLAD & Hard Positive-Hard Negative Quadruplet & 距离 & Oxford, In-house \\
+PointNet 及增强 & RPR-Net[48] & 2022 & ARIConv（基于 PointNet） & GeM & Triplet & 距离 & In-house \\
+PointNet 及增强 & Zhou[43] & 2022 & PointNet & - & Hard Contrastive & 距离 & Oxford, KITTI \\
+点卷积 & DH3D[51] & 2020 & 多层 FlexConv[49] + SENet[52] & NetVLAD & Hard Contrastive & 距离 & KITTI, Oxford \\
+点卷积 & EPN[54]/E2PN[55] & 2022 & SE(3) 等变（基于 KPConv[50]） & NetVLAD/GeM & N-Tuple & 距离 & Oxford, KITTI \\
+点卷积 & KPPR[56] & 2022 & 点云压缩网络 + KPConv & NetVLAD & Contrastive & 距离 & KITTI, In-house \\
+图卷积 & DAGC[38] & 2020 & ResGCN（EdgeConv 引入 PointNet） & NetVLAD & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+图卷积 & EPC-Net[59] & 2022 & ProxyConv（改进 EdgeConv） & Grouped VLAD & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+图卷积 & HiBi-GCN[36] & 2023 & T-Net + 分层双向图卷积 & NetVLAD & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+图卷积 & PPT-Net[58] & 2021 & 图嵌入 + Pyramid Point Transformer & Pyramid VLAD + Context Gating & Lazy-Quadruplet & 距离 & Oxford, In-house \\
+Transformer & HiTPR[61] & 2022 & 分层 Transformer & 最大池化 & Lazy-Quadruplet & 距离 & In-house \\
+Transformer & FPET-Net[60] & 2022 & Point-Transformer & Attention & Binary Cross-Entropy & 距离 & KITTI \\
+\end{longtable}
+\end{landscape}
+
+\subsection{基于 2D 投影的方法}
+
+这类方法对原始 3D 点云进行投影变换，将其转换为 2D 表示。根据投影技术，基于 2D 投影的 DL-LPR 方法可分为球面投影、鸟瞰图（BEV）投影、柱面投影、Sinogram 投影和混合投影方法，并根据具体实现细节进一步细分。各类代表性方法汇总于表 3。
+
+\subsubsection{基于球面投影的方法}
+
+对点云帧中某个 3D 点，其球面投影公式为
+\begin{equation}
+\begin{aligned}
+r &= \sqrt{x^2+y^2+z^2},\\
+\varphi &= \arctan\!\left(\frac{x}{y}\right),\\
+\theta &= \arcsin\!\left(\frac{z}{r}\right),
+\end{aligned}
+\end{equation}
+其中 $r$ 表示该点到 LiDAR 中心的距离，$\varphi$ 和 $\theta$ 分别表示球面坐标系中的方位角和俯仰角。球面投影捕获更多几何结构信息，并在方向等价性方面具有天然优势。作为 3D 变换，在 DL-LPR 研究中它通常被转换为 2D 表示，如范围图像（Range Image, RI）或全景图像（Panoramic Image, PI），由此产生了基于 RI 和 PI 的方法。
+
+\paragraph{基于范围图像（RI）的方法}
+与原始 3D 点云相比，范围图像结构更紧凑，保留局部几何关系，并因无需构建 KD 树而简化了特征提取[62]；范围图像还绕过了复杂体素化操作，因此无需 3D 稀疏卷积（SP-Conv）。
+
+DL-LPR 中生成范围图像有两种主要方法：一种根据 LiDAR 的激光束 ID 计算行索引（Projection By Laser ID, PBID），另一种使用垂直视场角（Projection By Elevation Angle, PBEA）[62]。对应范围图像分别记为 $\mathrm{RI}_{\mathrm{PBID}}$ 和 $\mathrm{RI}_{\mathrm{PBEA}}$。设 RI 的宽度和高度分别为 $w$ 和 $h$，对应列索引和行索引为 $u$ 和 $v$。
+
+理想情况下，范围图像的中心列与移动机器人前进方向对齐。列索引为
+\begin{equation}
+u = \left\lfloor \frac{1}{2}\left(1+\frac{\varphi}{\pi}\right)w \right\rfloor,
+\end{equation}
+其中 $\lfloor\cdot\rfloor$ 为向下取整算子。
+
+对于 $\mathrm{RI}_{\mathrm{PBID}}$，行索引为
+\begin{equation}
+v = l,\quad l\in\{1,2,\ldots,N\},
+\end{equation}
+其中 $l$ 是激光束 ID，$N$ 是激光束总数。
+
+对于 $\mathrm{RI}_{\mathrm{PBEA}}$，行索引为
+\begin{equation}
+v = \left\lfloor \frac{\theta-\theta_{\mathrm{up}}}{\theta_{\mathrm{up}}-\theta_{\mathrm{down}}}\, h \right\rfloor,
+\end{equation}
+其中 $\theta_{\mathrm{up}}$ 和 $\theta_{\mathrm{down}}$ 分别为激光束的最大和最小俯仰角。
+
+\textbf{（1）基于 $\mathrm{RI}_{\mathrm{PBID}}$ 的方法。} LocNet[19, 63, 64]等早期方法使用孪生架构和 2D 卷积神经网络（CNN）进行特征提取。后续模型如 SMD-Net[65]引入法向量、强度和高程数据等额外输入，以缓解点云稀疏问题。
+
+\textbf{（2）基于 $\mathrm{RI}_{\mathrm{PBEA}}$ 的方法。} 这些方法可进一步分为单帧方法和基于序列的方法。单帧方法通常计算效率更高，序列方法对视角变化更鲁棒。这些模型的特征提取网络通常采用多分支（如孪生或三分支）或单分支架构，使用 2D 卷积、注意力机制或 Transformer。
+\begin{itemize}
+\item \emph{多分支架构 + 多层 CNN}：OREOS[66]、OverlapNet[33, 34]和 DeLightLCD[67]等使用传统 2D 卷积。DeLightLCD 使用深度可分离卷积减小参数量，缓解梯度消失和过拟合问题。
+\item \emph{单分支 + 注意力/Transformer 增强}：AttDLNet[68]使用改进 DarkNet53[69]结合多个自注意力模块捕获长程上下文依赖。OT[35]和 SeqOT[70]在 OverlapNetLeg[33, 34]基础上增强偏航旋转不变性和基于 Transformer 的时空特征提取。
+\end{itemize}
+
+\paragraph{基于全景图像（PI）的方法}
+Yin 等人[72]证明，球谐域中的球面卷积可从全景图像提取对方向变化不变的局部特征；聚合这些特征可得到对视角和局部平移不变的全局描述符。seqSphereVLAD[71, 72]是该方法的先驱；SphereVLAD++[73]引入注意力机制捕获长程依赖，并提高全局描述符的信噪比。
+
+\subsubsection{基于 BEV 投影的方法}
+
+BEV 投影在 $xy$ 平面保留环境刚性结构，同时忽略 $z$ 轴分布。该投影捕获环境结构信息，动态目标、建筑和道路形成的边缘在机器人移动时具有较好的重复性和稳定性[74]。
+
+DL-LPR 中，BEV 图像通常使用最大感知距离[75]、最大高度[76]或点云密度[74, 77]等度量生成。例如，若以最大感知距离为投影准则，对于点云 $P$ 中的点 $p(x,y,z)$，BEV 图像坐标 $(u,v)$ 可由下式计算[75]：
+\begin{equation}
+\begin{aligned}
+u &= \frac{1}{2}\left[1-\frac{\arctan(y,x)}{\pi}\right]w,\\
+v &= \frac{r}{f}\,h,
+\end{aligned}
+\end{equation}
+其中 $r=\sqrt{x^2+y^2}$，$f$ 表示最大感知距离。此类方法的局部特征提取网络结构变化较大。
+
+Yin 等人[78]将对抗学习和无监督学习引入特征提取，提高对视角变化的鲁棒性，并支持在移动平台上实时运行。DiSCO[79]使用 Scan Context[22]生成的 2D BEV 图，采用共享多分支 U-Net 提取特征；模型对特征张量进行傅里叶变换，以在频域利用平移和旋转不变性。BEVPlace[77]基于点密度生成 2D BEV 图像，使用分组卷积进行旋转不变特征提取。
+
+\subsubsection{基于柱面投影的方法}
+
+柱面投影提供 3D 点云的紧凑表示，保留重要几何信息。文献[80]提出的方法通过投影时累积序列数据，解决单帧点云稀疏问题，提高对遮挡和视角变化的鲁棒性。对于笛卡尔坐标中的 LiDAR 点 $p(x,y,z)$，先将 $z$ 归一化到 $(0,\pi)$，再得到柱面空间坐标：
+\begin{equation}
+\begin{aligned}
+r &= \sqrt{x^2+y^2},\\
+\theta &= \arctan\!\left(\frac{x}{y}\right)+\pi,\quad \theta\in[0,2\pi),\\
+h &= \arctan\!\left(\frac{z}{l}\right)+\frac{\pi}{2},\quad h\in(0,\pi),
+\end{aligned}
+\end{equation}
+其中 $\arctan(x/y)$ 表示从原点到点 $p$ 的方位角，范围为 $(-\pi,\pi)$，$h$ 为归一化高度，$l$ 为归一化因子。为保证视角不变性，将原点设置在点云质心，并使用 3D 点绝对高度进一步减小视角变化影响。柱面空间划分为 $V=M\cdot N$ 个体素，其中 $M$ 和 $N$ 分别为 $\theta$ 和 $h$ 的划分数。对于柱面空间中的点 $p_k=(r_k,\theta_k,h_k)$，其在体素单元 $v_{i,j}$ 中的表示为
+\begin{equation}
+\begin{aligned}
+i &= \left\lfloor \theta_k\cdot\frac{M}{2\pi}\right\rfloor,\quad \theta_k\in[0,2\pi),\\
+j &= \left\lfloor h_k\cdot\frac{N}{\pi}\right\rfloor,\quad h_k\in(0,\pi).
+\end{aligned}
+\end{equation}
+为提高计算效率，柱面空间被划分为体素，每个体素视为柱面投影图像中的一个像素。像素值根据体素内的点及其与相邻点的几何关系计算：设 $\alpha$ 为向量 $P_{m-1,n-1}P_{m,n}$ 与 $P_{m,n}P_{m+1,n+1}$ 之间的夹角，则像素值按 $\alpha$ 映射到 $[0,255]$，当 $P_{m,n}=(0,0,0)$（空体素）时取 0。
+
+Cao 等人[81]开发了轻量级双头位置分类网络，使用 2D 卷积、池化层和全连接层。模型采用大卷积核和平均池化层以缓解季节变化并关注区域背景特征；双头设计解决卷积网络深度有限的问题，增量学习用于区分不同场景，实现鲁棒拓扑定位。
+
+\subsubsection{基于 Sinogram 投影的方法}
+
+为解决定位稀疏问题，Lu 等人[82]提出 RING（Radon Sinogram）描述符，这是一种对方向和翻译均不变的紧凑统一表示，通过 Radon 变换生成。对每帧点云，首先移除地面点以关注相关特征；然后基于 Scan Context[22]将点云投影为 2D BEV 表示，记为 2D 函数 $f(x,y)$。对 $f(x,y)$ 应用 Radon 变换得到点云的 RING 表示 $R_f(\theta,\tau)$：
+\begin{equation}
+\begin{aligned}
+R_f(\theta,\tau) &= \int_{L:\,x\cos\theta+y\sin\theta=\tau} f(x,y)\,dx\,dy\\
+&= \int_{-\infty}^{\infty}\int_{-\infty}^{\infty} f(x,y)\,\delta(\tau-x\cos\theta-y\sin\theta)\,dx\,dy,
+\end{aligned}
+\end{equation}
+其中 $L$ 是由 $x\cos\theta+y\sin\theta=\tau$ 参数化的积分直线，$\theta\in[0,2\pi)$ 是 $L$ 与 $y$ 轴的夹角，$\tau\in(-\infty,\infty)$ 是原点到 $L$ 的垂直距离。
+
+Xu 等人[83]将 RING 扩展为 RING++，提高全局定位鲁棒性；Lu 等人[84]将 RING 应用于 DL-LPR 任务，提出 DeepRING 模型，包含正弦波特征提取模块和频域特征聚合。
+
+\subsubsection{基于混合投影的方法}
+
+为应对稀疏、遮挡和视角变化，Yin 等人[85]提出 FusionVLAD，从 BEV 投影提取平移不变特征，从球面投影提取旋转不变特征，并使用 VGG16[86]融合，显著提升性能。Ma 等人[75]提出 CVTNet，探索并融合范围图像和 BEV 图像的内部及相互关系；模型使用 Intra-Transformer 和 Inter-Transformer 挖掘不同视角数据内部和之间的深层关联。
+
+\subsubsection{小结}
+
+2D 投影数据保留原始 3D 点云的某些特征，如局部几何结构和偏航旋转不变性。研究者设计专门的局部特征提取网络关注旋转不变性，开发对视角变化鲁棒的 DL-LPR 模型。这类模型通常采用单分支或多分支架构：单分支模型输出全局特征描述符，多分支模型输出相似度分数，并可能融合位姿估计等额外任务。网络架构从简单卷积堆叠发展到先进的注意力/Transformer 设计；输入从单通道 2D 投影扩展到多通道和序列数据，丰富了信息，但对网络性能和效率提出更高要求。
+
+\begin{landscape}
+\scriptsize
+\begin{longtable}{@{}p{2.0cm}p{3.1cm}p{0.9cm}p{4.4cm}p{2.8cm}p{3.4cm}p{1.2cm}p{3.6cm}@{}}
+\caption{基于 2D 投影的代表性方法}\label{tab:projection}\\
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endfirsthead
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+球面投影 & LocNet[19, 63, 64] & 2018 & 孪生架构 + 多层 2D 卷积 & - & Contrastive & 距离 & KITTI \\
+球面投影 & OREOS[66] & 2019 & 孪生架构 + 多层 2D 卷积 & - & Triplet & 距离 & KITTI \\
+球面投影 & OverlapNet[33] & 2020 & 三分支架构 + 多层卷积 & - & Sigmoid + Binary Cross-Entropy & 重叠 & KITTI, NCLT, Ford Campus \\
+球面投影 & SeqSphereVLAD[71] & 2020 & SphereVLAD & NetVLAD & Lazy-Quadruplet & 距离 & KITTI \\
+球面投影 & SphereVLAD++[73] & 2022 & SphereVLAD + 自注意力 & - & - & 距离 & KITTI360 \\
+球面投影 & AttDLNet[68] & 2022 & Attention + 深度可分离卷积 & NetVLAD & Lazy-Quadruplet & 距离 & KITTI, KITTI360 \\
+球面投影 & DeLightLCD[67] & 2022 & 孪生架构 + 深度可分离卷积 & - & - & 距离 & KITTI, Ford Campus \\
+球面投影 & OT[35] & 2022 & DarkNet53[69] + 多层自注意力 & - & Binary Cross-Entropy & 重叠 & KITTI \\
+球面投影 & SeqOT[70] & 2022 & 多层卷积 + 单帧/多帧 Transformer & 最大池化 & Cosine / Lazy-Triplet & 重叠 & KITTI, NCLT, Haomo, MulRan \\
+BEV & Yin[78] & 2018 & 对抗 GAN & - & 对抗损失 & - & - \\
+BEV & DiSCO[79] & 2023 & U-Net + FFT & NetVLAD & Quadruplet & 距离 & NCLT, MulRan \\
+BEV & BEVPlace[77] & 2023 & 分组卷积 & NetVLAD & Lazy-Triplet & 距离 & KITTI, Oxford \\
+柱面 & Cao[81] & 2022 & 多分支架构 + 多层卷积 & - & Cross-Entropy & 距离 & NCLT, MulRan \\
+Sinogram & DeepRING[84] & 2022 & 孪生架构 + 循环卷积 UNet & - & Softmax + Cross-Entropy & 距离 & Oxford \\
+混合投影 & FusionVLAD[85] & 2021 & TVE + SVE + VGG16 & NetVLAD & Lazy-Triplet & 距离 & KITTI, NCLT, MulRan \\
+混合投影 & CVTNet[75] & 2023 & 多层卷积 + Transformer & NetVLAD & Lazy-Triplet & 重叠 & KITTI, NCLT, Haomo \\
+\end{longtable}
+\end{landscape}
+
+\subsection{基于 3D 体素的方法}
+
+原始 3D 点云通常包含分割、检测等任务所需的细粒度局部细节。然而，对于 LPR 任务，这些细节可能无关或被视为噪声，增加了 DL-LPR 模型理解场景的难度。为此，研究者采用稀疏 3D 体素化来减少不必要的局部细节和数据量，同时保留场景整体结构信息[87]。
+
+根据体素化技术，基于 3D 体素化的 DL-LPR 方法可分为笛卡尔体素化、球形体素化、3D NDT 和动态体素化等类型。相关经典模型汇总于表 4。
+
+\subsubsection{基于笛卡尔体素化的方法}
+
+笛卡尔体素化在笛卡尔坐标中将 3D 点云划分为体素网格，简化原始点云处理。Siva 等人[88]将表示学习应用于体素化数据，把 LPR 问题转化为正则化优化任务。后续研究利用神经网络模型从体素化数据中提取有意义特征，有效捕获位置信息。这些模型的关键组件包括 3D SP-Conv[89]、3D 稀疏点-体素卷积[90]以及注意力/Transformer 机制。
+
+\textbf{基于 3D SP-Conv 的方法。} SP-Conv[89]使用 MinkowskiEngine 实现，用于高效处理高维空间稀疏数据[87]。MinkLoc3D[91]、MinkLoc3Dv2[92]、TransLoc3D[93]和 SVT-Net[87]等模型均基于 SP-Conv。MinkLoc3D 和 MinkLoc3Dv2 采用特征金字塔网络（FPN）架构；MinkLoc3Dv2 通过增加额外卷积层、转置卷积和注意力模块增强网络深度和宽度。TransLoc3D 引入注意力/Transformer 模块，使模型能使用自适应感受野处理不同大小的语义对象；SVT-Net 利用 Transformer 捕获长程上下文信息。LCDNet[94]采用三分支架构，特征提取主要基于 PV-RCNN[95]。根据任务需要，LCDNet 保留 PV-RCNN 中的 3D 体素卷积和体素集合抽象模块，并与由 3D SP-Conv 层构建的四个特征金字塔模块集成；该设计有效结合了类 PointNet 架构的细粒度特征提取优势和体素方法的高层特征提取优势。
+
+\textbf{基于 3D 点-体素卷积的方法。} LoGG3D-Net[96]采用四分支架构，核心局部特征提取网络为基于 SparseConv U-Net 的 3D 点-体素卷积。它首先用 SparseConv U-Net 将输入点映射到高维特征空间，然后应用局部一致性损失最大化重叠点云的特征相似度；接着通过二阶池化和可微特征值幂归一化将局部特征聚合为全局场景描述符。
+
+\textbf{基于注意力/Transformer 的方法。} MinkLoc3Dv2[92]在 FPN 的某些 3D SP-Conv 层后加入高效通道注意力（ECA）模块[97]以提升性能。TransLoc3D[93]在自适应感受野模块（ARFM）中使用 ECA 聚合并过滤无关噪声特征；为进一步改善上下文信息聚合、减少参数量，在 ARFM 后加入 External Attention Transformer 模块。简单堆叠 3D SP-Conv 层可能忽略长程上下文信息，因此 SVT-Net[87]引入两类 Transformer：基于原子的稀疏体素 Transformer 和基于聚类的稀疏体素 Transformer，分别捕获 3D 体素内的短程局部特征和长程上下文特征。
+
+\subsubsection{基于球形体素化的方法}
+
+球形体素化在球面空间内划分点云。与笛卡尔体素化体素尺寸固定不同，球形体素化根据到原点的径向距离调整体素大小，能更准确地表示结构信息。该方法反映了激光投影稀疏性通常随距离变化的特点，特别适合将 3D 点云编码为紧凑高效的体素表示。
+
+设 3D 点云帧 $PC(X,Y,Z)$ 包含 $M$ 个以笛卡尔坐标表示的点 $p_C(x_i,y_i,z_i)$（$0\le i\le M$），通过式 (1) 可得到对应的 3D 球坐标 $P_S(R,\Phi,\Theta)$，包含 $M$ 个球坐标表示的点 $p_S(\rho,\phi,\theta)$。球形体素化后，每个球形体素单元 $V_{i,j,k}$ 包含的点满足：
+\begin{equation}
+V_{i,j,k}=\left\{P_S(R,\Phi,\Theta)\ \middle|\
+\begin{aligned}
+&\Delta\rho\cdot i \le \rho \le \Delta\rho\cdot(i+1),\\
+&\Delta\phi\cdot j \le \phi \le \Delta\phi\cdot(j+1),\\
+&\Delta\theta\cdot k \le \theta \le \Delta\theta\cdot(k+1)
+\end{aligned}
+\right\},
+\end{equation}
+其中 $\rho,\phi,\theta$ 分别表示径向距离、方位角和俯仰角，$\Delta\rho,\Delta\phi,\Delta\theta$ 表示三个轴向的体素化分辨率，$i,j,k$ 表示三个轴上的体素单元索引。
+
+SpoxelNet[99]采用双分支网络设计进行局部特征提取，两个分支独立运行且不共享权重。每个分支使用 3D 卷积层：细特征提取分支捕获详细结构关系，粗特征提取分支捕获更广泛特征；反卷积层保证输出维度一致，实现不同粒度的高效特征提取。
+
+MinkLoc3D-SI[100]在 MinkLoc3D[91]基础上改进，保留 FPN 设计和 3D SP-Conv，但使用球形体素化解决密度分布不均匀问题；引入强度信息增强对稀疏性和视角变化的鲁棒性，提升 LPR 性能。
+
+\subsubsection{基于 3D NDT 的方法}
+
+3D NDT[11]广泛用于 3D LiDAR SLAM 中用于点云的概率表示（如点云配准）。在 NDT 表示中，每个点建模为高斯分布：体素化点云并为每个体素计算高斯分布。NDT-Transformer 模型[101]以 3D 点云的 NDT 表示为输入，在保留几何信息的同时减少数据量；使用标准 Transformer[47]提取几何和上下文特征，再通过 NetVLAD 层聚合为全局描述符。
+
+\subsubsection{基于动态体素化的方法}
+
+动态体素化由 Zhou 等人[102]提出，根据点数动态为每个体素单元分配存储空间，解决传统体素化方法内存消耗高、计算成本大的问题。图 7 对比了非动态体素化和动态体素化。
+
+\origfig{7}{硬体素化（hard voxelization）与动态体素化（dynamic voxelization）的区别示意[102]。}
+
+GeoLCR 模型[103]使用动态体素化预处理 3D 点云，并采用 KPConv[50]分层提取点和体素特征；这些特征被送入使用 Geometric Transformer[104]的重叠估计器，估计体素帧间重叠分数；通过结合重叠分数与配准模块的位姿信息进行回环检测。
+
+\subsubsection{其他方法}
+
+Kong 等人[105]受人类场景识别启发，提出兴趣点驱动的 LPR 方法。该方法使用 LeGO-LOAM[106]提取兴趣点，将其投影到网格单元，并使用 EdgeConv 和 PointNet 编码特征；基于网格的 U-Transformer 和孪生 Transformer-NetVLAD LPR 模块挖掘局部拓扑关系和全局交互，生成鲁棒的全局特征描述符。
+
+\subsubsection{小结}
+
+3D 点云体素化减少数据量并规则化数据结构，使其更易于被神经网络模型处理。不同体素化方法各有优缺点并影响 DL-LPR 模型性能。当前基于 3D 体素的 DL-LPR 模型特征提取网络通常包括特征金字塔和 U-Net 等架构，近期进展引入了注意力机制或 Transformer。
+
+\begin{landscape}
+\scriptsize
+\begin{longtable}{@{}p{2.2cm}p{3.1cm}p{0.9cm}p{4.4cm}p{3.0cm}p{3.2cm}p{1.2cm}p{3.4cm}@{}}
+\caption{基于 3D 体素的代表性方法}\label{tab:voxel}\\
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endfirsthead
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+笛卡尔体素 & MinkLoc3D[91] & 2020 & 特征金字塔 + 3D SP-Conv & GeM & Triplet & 距离 & Oxford, In-house \\
+笛卡尔体素 & TransLoc3D[93] & 2021 & 3D SP-Conv + Attention & GeM & Triplet & 距离 & Oxford, In-house \\
+笛卡尔体素 & MinkLoc3Dv2[92] & 2022 & 特征金字塔 + 3D SP-Conv & GeM & Smoothed AP & 距离 & Oxford, In-house \\
+笛卡尔体素 & SVT-Net[87] & 2022 & 3D SP-Conv + Transformer & GeM & Triplet & 距离 & Oxford, In-house \\
+笛卡尔体素 & LCDNet[94] & 2022 & 三分支 + 3D SP-Conv & - & Triplet & 距离 & KITTI, KITTI360 \\
+笛卡尔体素 & LoGG3D-Net[96] & 2022 & 四分支 + UNet + 3D 点-体素卷积 & 二阶池化 & Quadruplet & 距离 & KITTI \\
+球形体素 & SpoxelNet[99] & 2020 & 双分支 + 3D 卷积 & NetVLAD & Lazy-Quadruplet & 距离 & MulRan, NAVER LABS \\
+球形体素 & MinkLoc3D-SI[100] & 2021 & 特征金字塔 + 3D SP-Conv & GeM & Triplet & 距离 & Oxford, KITTI \\
+3D NDT & NDT-Transformer[101] & 2021 & Transformer & NetVLAD & Lazy-Quadruplet & 距离 & Oxford \\
+动态体素 & GeoLCR[103] & 2023 & 3D SP-Conv + Geometric Transformer & - & Squared Error & 距离 & KITTI \\
+其他 & Kong[105] & 2023 & 孪生架构 + Transformer & NetVLAD & - & 距离 & Oxford, KITTI \\
+\end{longtable}
+\end{landscape}
+
+\subsection{基于语义的方法}
+
+原始 3D 点云主要包含低层几何结构信息，而通过语义分割等方法获得的高层语义数据对环境变化更鲁棒。这些高层信息为 LPR 任务提供更强约束，提升 LPR 系统整体性能[25, 107]。Chen 等人[33, 34]在 OverlapNet 中证明，将语义类别信息加入模型输入可提高位置识别和回环检测精度。
+
+本节关注在位置特征编码模块中\textbf{处理}语义信息的基于语义的 DL-LPR 方法，而非用于\textbf{获取}语义信息的方法。虽然文献[25, 108, 109, 110, 111, 112, 113, 114, 115, 116]包含神经网络模块，但这些模块主要用于语义信息提取而非处理；这些研究对语义信息的处理依赖聚类、直方图匹配和语义拓扑图匹配等传统技术，本文不再展开。
+
+基于语义的 DL-LPR 模型的网络结构与语义信息的组织方式密切相关。不构建语义图的模型通常依赖传统卷积（如 2D、3D 或稀疏 3D 卷积）；将语义信息组织为图的模型通常以图卷积作为核心构建模块。相关经典模型列于表 5。
+
+\subsubsection{基于传统卷积的方法}
+
+Dubé 等人[18]提出 SegMatch，首次利用 3D LiDAR 点云的语义片段进行 LPR。之后 Dubé 等人[117, 118, 119]提出 SegMap，一种基于语义的 DL-LPR 方法，使用多层 3D 卷积从语义片段提取特征描述符。Wietrzykowski 等人[120]扩展 SegMap，同时引入语义片段数据和点云强度，增强特征描述符。Vidanapathirana 等人[121]提出 Locus 模型，充分利用语义片段间的时空关系：先用 SegMap-CNN[118]编码语义片段，再应用空间和时间池化，随后通过二阶池化生成固定长度全局描述符。
+
+为提高描述符对视角变化的鲁棒性，Li 等人[122]提出 RINet，一种具有旋转不变性的孪生网络。
+
+Arce 等人[123]在 LCDNet[94]基础上提出 PADLoC，一种基于 Transformer 的框架，用于回环检测和点云配准。PADLoC 将匹配问题重新定义为语义标签分类任务和实例标签图连通性分配；特征提取模块沿用 LCDNet，但在匹配模块中，Transformer 处理几何和全景语义标签，以更好地利用内部结构。
+
+Yin 等人[107]提出 PSE-Match，一种基于语义分析的视角不变模型。该模型对语义分割得到的静态语义对象（如道路、建筑和静态目标）进行球面投影，使用球面卷积并行编码和聚合各语义对象特征，生成旋转不变特征描述符；采用散度学习度量进一步增强描述符对平移和视角变化的不变性。
+
+\subsubsection{基于图卷积的方法}
+
+受人类感知启发，Kong 等人[124]提出利用语义图表示和图匹配的 DL-LPR 方法。语义信息由 RangeNet++ 模型[125]提取，点云被转换为简洁的图表示，捕获关键语义细节和拓扑关系。特征提取网络包括节点嵌入模块（使用 EdgeConv[57]提取空间和语义节点特征）和图嵌入模块（使用注意力对节点嵌入加权）。
+
+Dai 等人[126]提出 SC-LPR，融合序列点云的时空上下文和语义信息。该方法使用 RangeNet++ 进行语义标注，丢弃道路、行人等作用较小的类别；使用 DBSCAN 算法[127]聚类点云提取语义实例片段并构建语义图；使用 GRU-EdgeConv++ 网络从图中提取特征并聚合时空信息；使用 Cosine Tensor Network 和 Neural Tensor Network 的组合评估点云帧间相似度。
+
+\subsubsection{小结}
+
+语义数据作为高层信息，单独使用时可能丢失部分低层几何细节，其质量取决于提取方法的效果。为解决这一问题，基于语义的 DL-LPR 方法正沿两个关键方向发展：在输入层面，研究者关注提高语义提取技术的稳定性和准确性，同时探索将语义信息与低层几何细节融合以保留场景信息；在特征提取层面，网络越来越多采用图卷积、注意力机制和 Transformer 等组件融合的策略，增强对局部特征的捕获。
+
+\begin{landscape}
+\scriptsize
+\begin{longtable}{@{}p{2.2cm}p{3.0cm}p{0.9cm}p{4.4cm}p{2.8cm}p{3.2cm}p{1.2cm}p{3.6cm}@{}}
+\caption{基于语义的代表性方法}\label{tab:semantic}\\
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endfirsthead
+\toprule
+类别 & 方法 & 年份 & 局部特征提取网络 & 局部特征聚合网络 & 损失函数 & 真值 & 数据集 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+传统卷积 & SegMap[117] & 2018 & 多层卷积 & 二阶池化 & Contrastive / Lazy-Triplet & 距离 & KITTI, MulRan \\
+传统卷积 & Wietrzykowski[120] & 2021 & 多层卷积 & - & - & 距离 & KITTI, NCLT \\
+传统卷积 & PSE-Match[107] & 2021 & 三分支 + 球面卷积 & - & - & 距离 & KITTI \\
+传统卷积 & Locus[121] & 2021 & 孪生架构 + 多层卷积 & 二阶池化 & Lazy-Triplet & 距离 & KITTI, NCLT \\
+传统卷积 & RINet[122] & 2022 & 三分支 + 多层卷积 & - & Soft Binary Cross-Entropy & 距离 & KITTI360 \\
+传统卷积 & PADLoc[123] & 2023 & 三分支 + 特征金字塔 + 3D 体素卷积 & - & Triplet & 距离 & Ford Campus, In-house, SemanticKITTI \\
+图卷积 & SG-PR[124] & 2020 & 图卷积 & 全连接层 & Binary Cross-Entropy & 距离 & KITTI \\
+图卷积 & SC-LPR[126] & 2022 & GRU-EdgeConv++ & - & Binary Cross-Entropy & 距离 & KITTI \\
+\end{longtable}
+\end{landscape}
+
+% ======================================================================
+\section{常用数据集与评价指标}
+
+\subsection{常用数据集}
+
+移动机器人领域的一系列开源数据集显著推动了 DL-LPR 研究。本节回顾一些最常用的公开数据集，其相关属性汇总于表 6。
+
+Ford Campus 数据集[128]于 2009 年 11--12 月在福特研究园区和密歇根州迪尔伯恩市中心采集，包含多个不同大小的回路，适合测试 SLAM 和位置识别算法。虽然采集使用了不同类型的 LiDAR，但大多数 DL-LPR 研究使用 Velodyne HDL-64E 传感器的点云评估网络泛化性能[33, 34, 35, 67, 123]。
+
+KITTI 数据集[129]包含 22 个点云序列，但 DL-LPR 研究通常关注提供真值位姿的序列 00--10。其中，序列 00、02、05、06、07、08 存在轨迹重叠（即回环），序列 08 包含反向回环。常见使用策略是：在序列 03--10 上训练，在序列 02 上验证，在序列 00 上评估[35]。
+
+NCLT 数据集[130]在密歇根大学北校区采集，包含室内外场景，点云由 Velodyne HDL-32 采集。数据历时 15 个月，约每两周采集一次新数据。与 Oxford RobotCar 数据集[131]类似，NCLT 在季节、天气、光照、视角和场景外观方面变化显著，并包含大量动态物体，对 DL-LPR 模型提出很高要求。
+
+Oxford RobotCar 数据集[131]由牛津大学移动机器人组创建，为自动驾驶研究累计行驶超过 1000 km。数据于 2014 年 5 月至 2015 年 12 月采集，实验车每周两次穿越牛津市中心，因此包含季节、天气、光照和视角变化。用于点云采集的 LiDAR 是 2D 的；在 PointNetVLAD 中，2D 点云被聚合成局部 3D 地图，并移除冗余地面点；子图经体素网格滤波下采样到 4096 个点，坐标变换到特定范围；每个子图中心用 UTM 坐标标注，用于模型训练和评估。后续使用该数据集的 DL-LPR 方法通常遵循 PointNetVLAD 的预处理步骤。
+
+In-House 数据集[21]由 Mikaela 等人使用 Velodyne-64 LiDAR 采集，用于验证 PointNetVLAD 的泛化能力并改进网络性能。它包含三个主要场景：University Sector（U.S.）、Residential Area（R.A.）和 Business District（B.D.），预处理方式与 PointNetVLAD 处理 Oxford RobotCar 数据集相同。该数据集此后成为评估 DL-LPR 方法广泛使用的基准。
+
+SemanticKITTI 数据集[132]由 KITTI 数据集衍生，为 22 个 KITTI 序列提供点级语义标注，包括完整 360° 视场标注。该数据集对基于语义的 DL-LPR 方法特别有用，提供丰富的语义标签以增强模型识别能力。
+
+MulRan 数据集[133]聚焦使用距离传感器（包括毫米波雷达和 LiDAR）的位置识别。点云由 Ouster 64 线 LiDAR 在四种不同环境（DCC、KAIST、Riverside、Sejong City）采集。该数据集用于测试基于距离传感器的位置识别方法的鲁棒性，特别是结构多样性、动态物体、反向回环、重复场景和场景外观变化等挑战。
+
+KITTI-360 数据集[134]在卡尔斯鲁厄地区采集，引入更丰富的输入模态、完整的语义实例标注和更精确的定位数据，是对原始 KITTI 数据集的宝贵补充。在 DL-LPR 研究中，它包含 11 个序列，其中 6 个含回环：0000、0002、0004--0006 和 0009。这些序列比 KITTI 数据集有更多回环和反向回环，带来额外挑战。与 SemanticKITTI 类似，KITTI-360 的丰富语义标注提供真值语义标签，增强了对基于语义的 DL-LPR 方法的支持。
+
+Haomo 数据集[35]使用 HESAI PandarXT-32 LiDAR 采集，跨度约两个月，包含 5 个序列。序列 1-1 和 1-2 共享相同轨迹但方向相反；序列 1-3 在 20 天后采集，与序列 1-1 运动方向相同。该数据集适合测试 DL-LPR 方法对极端视角变化（如反向行驶）和场景外观变化的鲁棒性。
+
+Wild-Places 数据集[135]由 Knights 等人专为非结构化环境中的 LPR 研究设计。它使用 Velodyne 16 线 LiDAR 在自然户外场景历时 14 个月采集，包含 67,000 帧未失真 LiDAR 点云子图，分为 8 个序列。该数据集序列内和序列间回环丰富，适合在复杂非结构化环境中测试 DL-LPR 模型。
+
+\begin{landscape}
+\scriptsize
+\begin{longtable}{@{}p{2.8cm}p{1.0cm}p{3.3cm}p{2.6cm}p{5.1cm}p{2.6cm}p{3.6cm}@{}}
+\caption{DL-LPR 常用数据集及其说明}\label{tab:datasets}\\
+\toprule
+数据集 & 年份 & LiDAR 类型 & 场景类型 & 变化因素 / 特点 & 位置真值 & 相关文献类别 \\
+\midrule
+\endfirsthead
+\toprule
+数据集 & 年份 & LiDAR 类型 & 场景类型 & 变化因素 / 特点 & 位置真值 & 相关文献类别 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+Ford Campus[128] & 2011 & 3D Velodyne HDL-64E & 校园 & 季节、天气、昼夜、场景外观、动态物体 & 6DoF 位姿 & A、B、D \\
+KITTI[129] & 2012 & 3D Velodyne HDL-64E & 城市区域 & 场景外观、动态物体 & 6DoF 位姿 & B、C、D \\
+NCLT[130] & 2016 & 3D Velodyne HDL-32 & 校园 & 季节、天气、昼夜、场景外观、动态物体 & 6DoF 位姿 & B、C、D \\
+Oxford RobotCar[131] & 2017 & 2D SICK LMS-151 & 城市区域 & 季节、天气、昼夜、场景外观、动态物体 & UTM 坐标 & A、B、C \\
+In-House[21] & 2018 & 3D Velodyne HDL-64 & 校园/住宅/商业区 & 季节、天气等 & UTM 坐标 & A、C \\
+SemanticKITTI[132] & 2019 & 3D Velodyne HDL-64E & 城市区域 & 点级语义标注 & 6DoF 位姿 & A、D \\
+MulRan[133] & 2020 & 3D Ouster OS1-64 & 城市区域 & 动态物体、反向回环、重复场景、外观变化 & 6DoF 位姿 & A、B、C、D \\
+KITTI-360[134] & 2022 & 3D Velodyne HDL-64E & 城市/郊区 & 更多回环与反向回环、语义标注 & 6DoF 位姿 & B、C、D \\
+Haomo[35] & 2022 & 3D HESAI PandarXT-32 & 城市区域 & 反向轨迹、场景外观变化 & 6DoF 位姿 & C、D \\
+Wild-Places[135] & 2023 & 3D Velodyne VLP-16 & 非结构化自然场景 & 非结构化环境、多回环 & 6DoF 位姿 & C \\
+\end{longtable}
+\end{landscape}
+\noindent 注：A 表示基于原始 3D 点云的方法；B 表示基于 2D 投影的方法；C 表示基于 3D 体素化的方法；D 表示基于语义的方法。
+
+\subsection{性能评价指标}
+
+DL-LPR 模型的性能评估主要关注三个方面：位置识别性能、模型泛化能力和计算效率，如图 8 所示。本文从这三个角度分析，并对多种 DL-LPR 方法的性能进行比较评估。
+
+\origfig{8}{现有 DL-LPR 方法性能评估的不同方面，包括位置识别性能（精度、视角变化、场景外观变化、相似场景外观、遮挡鲁棒性）、泛化能力（不同数据集）和模型效率（参数量、运行时间）。}
+
+\subsubsection{位置识别性能}
+
+位置识别性能主要从识别精度和算法鲁棒性两方面评估。
+
+\paragraph{（1）位置识别精度}
+位置识别精度通常用多种定量和定性指标评估，包括精确率（Precision, P）、召回率（Recall, R）、精确率-召回率曲线下面积（AUC）、最大 F1 分数、前 1\% 召回的平均召回率（AR@1\%）、top-1 平均召回率（AR@1）以及 PR 曲线。
+
+F1 分数是 P 和 R 的调和平均，将二者视为对整体分类性能同等重要。为弥补 AUC 在评估 VPR 算法中的不足，Ferrarini 等人[136]提出 Extended Precision（EP）指标，后被 Li 等人[112]应用于 LPR 领域。P、R、F1 和 EP 的计算公式为
+\begin{equation}
+\begin{aligned}
+P &= \frac{TP}{TP+FP},\\
+R &= \frac{TP}{TP+FN},\\
+F_1 &= \frac{2PR}{P+R},\\
+\mathrm{EP} &= \frac{PR_0+RP_{100}}{2},
+\end{aligned}
+\end{equation}
+其中，TP、FP、FN 的含义如图 9 所示；$PR_0$ 表示最小召回点处的精确率，$RP_{100}$ 表示 100\% 精确率下的最大召回率。图 9 中“同一位置”指检索或匹配到的位置与查询位置对应。本文使用两种“同一位置”定义：基于距离的定义（如 PointNetVLAD[21]，地理距离小于 25 m 视为同一位置）和基于重叠率的定义（如 OverlapNet[33, 34]和 OT[35]，重叠率超过 0.3 视为同一位置）。表 7 给出了多种 DL-LPR 方法在 Oxford RobotCar 和 In-House 数据集上的 AR@1\% 与 AR@1 指标。
+
+\origfig{9}{相关变量含义：样本与查询帧的真实关系（同一位置为正，否则为负）和 LPR 预测关系（预测为同一位置为正，否则为负），对应 TP、FP、FN、TN。}
+
+{\scriptsize
+\begin{longtable}{@{}p{3.6cm}cccccccc@{}}
+\caption{部分算法在 Oxford RobotCar 和 In-House 数据集上的 AR@1\% 与 AR@1}\label{tab:ar}\\
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{2}{c}{Oxford RobotCar} & \multicolumn{2}{c}{In-House U.S.} & \multicolumn{2}{c}{In-House R.A.} & \multicolumn{2}{c}{In-House B.D.} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+ & AR@1\% & AR@1 & AR@1\% & AR@1 & AR@1\% & AR@1 & AR@1\% & AR@1 \\
+\midrule
+\endfirsthead
+\toprule
+方法 & AR@1\% & AR@1 & AR@1\% & AR@1 & AR@1\% & AR@1 & AR@1\% & AR@1 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\scriptsize
+PointNetVLAD[21] & 80.09 & 63.33 & 90.10 & 86.07 & 93.07 & 82.66 & 86.49 & 80.11 \\
+PCAN[37] & 86.40 & 70.72 & 94.07 & 83.69 & 92.27 & 82.26 & 87.00 & 80.31 \\
+LPD-Net[39] & 94.92 & 86.28 & 96.00 & - & 90.46 & - & 89.14 & - \\
+SeqLPD[40] & 95.81 & 87.15 & - & - & - & - & - & - \\
+DAGC[38] & 87.78 & 71.39 & 94.29 & 86.34 & 93.36 & 82.78 & 88.51 & 81.29 \\
+SOE-Net[45] & 96.43 & 89.28 & 97.67 & 91.75 & 95.90 & 90.19 & 92.59 & 88.96 \\
+PPT-Net[58] & 98.40 & - & 99.70 & - & 99.50 & - & 95.30 & - \\
+EPC-Net[59] & 94.74 & 86.23 & 96.52 & - & 88.58 & - & 84.92 & - \\
+HiTPR[61] & 93.71 & 86.63 & 90.21 & 80.86 & 87.16 & 78.16 & 79.79 & 74.26 \\
+KPPR[56] & 97.08 & - & 98.01 & - & 95.10 & - & 92.09 & - \\
+E2PN-GeM[53] & 93.24 & 84.79 & 95.29 & 88.08 & 90.46 & 83.67 & 87.68 & 83.29 \\
+HiBi-Net[36] & - & 87.46 & - & 87.81 & - & 85.76 & - & 83.03 \\
+RI-STV[105] & 98.50 & - & 97.30 & - & 93.00 & - & 91.70 & - \\
+MinkLoc3D[91] & 98.50 & 94.80 & 99.70 & 97.20 & 99.30 & 96.70 & 96.70 & 94.00 \\
+NDT-Transformer[101] & 97.65 & 93.80 & - & - & - & - & - & - \\
+TransLoc3D[93] & 98.50 & 95.00 & 99.80 & 97.50 & 99.70 & 97.30 & 97.40 & 94.80 \\
+MinkLoc3Dv2[92] & 99.10 & 96.90 & 99.70 & 99.00 & 99.40 & 98.30 & 99.10 & 97.60 \\
+SVT-Net[87] & 97.80 & 93.70 & 96.50 & 90.10 & 92.70 & 84.30 & 90.70 & 85.50 \\
+\end{longtable}
+}
+
+\paragraph{（2）模型鲁棒性}
+DL-LPR 方法的鲁棒性主要受视角变化、场景外观变化、相似场景外观和遮挡等因素挑战（见 3.2 节）。表 8 给出了在 KITTI 数据集序列 00 上评估多种 DL-LPR 方法对遮挡和视角变化鲁棒性的实验。实验中，遮挡通过随机删除特定范围内的点模拟，视角变化通过随机旋转点云模拟[60]。如表 8 所示，遮挡和视角变化都会导致多种方法的最大 F1 分数下降，但下降程度不同，体现了它们对这些挑战鲁棒性的差异。
+
+\begin{table}[htbp]
+\centering
+\caption{KITTI 序列 00 中遮挡和视角变化前后部分方法的最大 F1 分数[60]}
+\label{tab:robust}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+变化类型 & 方法 & 变化前 & 变化后 & 差值 \\
+\midrule
+遮挡 & PointNetVLAD[21] & 0.866 & 0.884 & 0.018 \\
+遮挡 & LPD-Net[39] & 0.814 & 0.791 & -0.023 \\
+遮挡 & FPET-Net[60] & 0.971 & 0.955 & -0.016 \\
+\midrule
+视角变化 & PointNetVLAD[21] & 0.866 & 0.839 & -0.027 \\
+视角变化 & LPD-Net[39] & 0.814 & 0.765 & -0.049 \\
+视角变化 & FPET-Net[60] & 0.971 & 0.940 & -0.031 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{泛化性能}
+
+泛化能力是评估神经网络模型的重要指标。由于大多数 DL-LPR 数据集从结构化环境采集，需注意这些环境内部仍存在显著差异。例如，校园环境通常植被更多，城市街道场景包含动态行人和车辆，高速公路环境具有重复的几何模式。
+
+DL-LPR 模型的泛化能力通常通过评估不同数据集上的位置识别精度来衡量。标准评估流程为：在某个结构化场景数据集的序列上训练和验证模型，先在同一数据集的序列上测试，再在不同数据集的序列上测试，从而比较不同环境下的位置识别精度。表 9 给出了使用 KITTI 和 Ford Campus 数据集序列 00 对多种方法泛化性能的实验。实验中，模型在 KITTI 数据集序列 03--10 上训练，在 KITTI 序列 02 上验证，并在 Ford Campus 数据集上测试。该实验展示了 DL-LPR 方法跨数据集和环境的泛化能力。表 9 以最大 F1 分数给出的结果清楚表明，不同 DL-LPR 方法在不同数据集和场景类型上的泛化能力存在差异。
+
+\begin{table}[htbp]
+\centering
+\caption{部分算法在不同数据集上的泛化性能（F1 分数）}
+\label{tab:general}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+方法 & KITTI & Ford Campus \\
+\midrule
+PointNetVLAD[21] & 0.846 & 0.830 \\
+OverlapNet[33, 34] & 0.865 & 0.843 \\
+OT[35] & 0.877 & 0.856 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{算法效率}
+
+DL-LPR 研究的最终目标是将模型部署到移动机器人上，在动态环境中实时进行位置识别。然而移动机器人计算资源通常有限，算法效率对成功部署至关重要。
+
+算法效率受两个主要因素影响：模型复杂度和运行时间。模型复杂度与参数量直接相关，架构过于复杂会导致参数过多，使部署困难并显著延长推理时间。算法运行时间由数据预处理时间和模型推理时间组成。对于基于 2D 投影、3D 体素和语义的 DL-LPR 方法，需要对原始 3D 点云进行预处理，该步骤可能涉及复杂数学运算，导致处理时间较长。模型推理时间受模型复杂度和硬件计算能力影响。
+
+为提升算法效率，需重点关注轻量化网络设计并减少数据预处理时间，这些是提高实时性能的关键。表 10 比较了多种 DL-LPR 方法在 Intel Core i7-6950X CPU 和 NVIDIA GeForce GTX 1080 Ti GPU（12 GB 显存）上的模型参数量和算法运行时间[60]。
+
+\begin{table}[htbp]
+\centering
+\caption{部分算法的模型参数量和运行时间[60]}
+\label{tab:efficiency}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+方法 & 模型参数量（M） & 运行时间（ms） \\
+\midrule
+PCAN[37] & 20.4 & 39.7 \\
+PointNetVLAD[21] & 19.8 & 34.4 \\
+LPD-Net[39] & 19.8 & 96.94 \\
+EPC-Net[59] & 4.7 & 32.82 \\
+FPET-Net[60] & 1.77 & 7.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================
+\section{挑战与发展趋势分析}
+
+移动机器人的位置识别任务日益呈现长期、大规模、高动态的特点[1]，这带来了若干新挑战：
+
+\begin{enumerate}
+\item \textbf{时间维度}：运行跨越不同时段、季节和天气条件（如雨、雪、雾、灰尘），导致场景外观显著变化。
+\item \textbf{空间维度}：运行环境规模不断扩大，常涉及跨场景作业，使场景地图和搜索空间增大。
+\item \textbf{动态目标}：随着运行时间和范围增加，遇到动态目标的频率上升，遮挡问题加剧。
+\end{enumerate}
+
+这些新挑战强调了对 DL-LPR 研究在模型泛化能力、鲁棒性和实时性能方面日益增长的要求，也指出了关键未来研究方向，如图 10 所示。
+
+\origfig{10}{DL-LPR 研究的挑战与未来发展趋势。}
+
+\subsection{挑战分析}
+
+虽然许多 DL-LPR 方法在单一、有限规模数据集上表现良好，但在长期、大规模、高动态任务中出现了新挑战。本节从模型泛化能力、鲁棒性和实时性能三个方面分析这些挑战。
+
+\origfig{11}{场景与 LiDAR 数据的多样性。第一行为不同类型的结构化场景示例，第二行为不同类型的非结构化场景示例，第三行为不同类型的 LiDAR 数据示例。}
+
+\subsubsection{泛化能力不足}
+
+对于长期、大规模、高动态 LPR 任务，当前 DL-LPR 模型在三个方面表现出泛化能力不足：
+
+\begin{enumerate}
+\item \textbf{不同结构化场景之间的泛化}：现有模型在多样化结构化场景间的泛化能力有限。虽然泛化能力已得到部分探索（见 3.2.2 节），但仍需针对长期、大规模和动态环境进行更深入分析。随着城市化加速，城市地区的自动驾驶和移动机器人受到越来越多关注。大型公开数据集极大推动了结构化场景中的 DL-LPR 研究，但当前模型的泛化能力仍不充分。这主要由于结构化场景的多样性（如图 11 所示），包括城市街区、校园、郊区和高速公路等；这些场景在动态目标、道路拥堵、植被和重复场景类型等方面各不相同。在单一数据集上训练的模型可能难以泛化到其他环境。因此，开发能够适应多种结构化场景的模型并增强其学习能力是解决该挑战的关键步骤。
+\item \textbf{结构化与非结构化场景之间的泛化}：模型在结构化与非结构化场景之间的泛化也存在困难。两类场景差异很大。图 11 展示了越野区域、沙漠和地外地形等非结构化场景，它们比城市场景更混乱、结构化程度更低。非结构化环境元素更简单、地形不平坦、结构特征稀疏，使 DL-LPR 模型难以适应。此外，非结构化环境相关研究有限且公开数据集稀缺，阻碍了进展。例如 Knights 等人[135]发布了首个非结构化场景 LPR 数据集，但尚未被广泛采用，限制了该方向的进一步发展。
+\item \textbf{不同类型 LiDAR 数据之间的泛化}：模型在不同类型 LiDAR 数据之间泛化面临挑战。随着多样化 LiDAR 系统使用增加，不同线数、安装位置和工作原理的系统生成的点云在数据密度和分布上存在显著差异。图 11 突出了这些差异，来自 Velodyne、Ouster 和 Livox LiDAR 系统的点云表现出不同特点。这些差异使在一种 LiDAR 数据上训练的 DL-LPR 模型难以应用于其他类型。
+\end{enumerate}
+
+\subsubsection{鲁棒性退化}
+
+当前 DL-LPR 模型的鲁棒性在长期、大规模和高动态环境中会因以下因素退化：
+
+\begin{enumerate}
+\item \textbf{动态目标导致的遮挡}：在动态环境中，移动物体的存在会遮挡 LiDAR 传感器视场，使遮挡问题更加严重。遮挡阻挡部分激光束，导致观测和数据分布不完整，可能降低模型性能。动态目标的随机性和不可预测性加剧了这一问题，对模型鲁棒性提出更高要求。
+\item \textbf{点云的环境污染}：雨、雪、雾、灰尘等恶劣环境条件会污染点云，损害模型鲁棒性。这些条件会散射或吸收 LiDAR 激光束，降低距离测量的能量和精度；灰尘引入随机噪声，进一步降低点云数据质量。
+\item \textbf{单传感器系统的局限}：LiDAR 传感器提供详细几何信息，但缺乏捕获颜色或动态目标运动等额外场景细节的能力。仅依赖 LiDAR 数据会导致环境表示不完整，限制模型鲁棒性。引入相机或雷达等额外传感器可提供颜色、目标动态等互补信息，提高在复杂变化环境中的鲁棒性。
+\end{enumerate}
+
+\subsubsection{实时性不足}
+
+在长期、大规模和动态 DL-LPR 任务中，实时性能主要受以下因素影响：
+
+\begin{enumerate}
+\item \textbf{模型复杂度与计算能力}：模型复杂度与可用计算资源之间存在权衡。更复杂的神经网络架构可以捕获更精细特征，提高处理长期、大规模和动态环境的能力；但移动机器人计算能力通常有限，使复杂模型难以部署。即使部署，更高复杂度也会增加参数量，导致推理变慢，难以满足实时性能要求。
+\item \textbf{特征图规模与搜索空间}：随着运行场景扩大和任务持续时间增加，特征图规模增大，需要更多存储资源并扩大搜索空间，使位置识别与匹配更耗时。现有 DL-LPR 方法难以处理长期、大规模和动态环境所需的更大特征图和扩展搜索空间，限制了实时性能。
+\end{enumerate}
+
+\subsection{研究趋势展望}
+
+在长期、大规模和高动态任务背景下，基于现有模型识别出的挑战，本文对 DL-LPR 的研究趋势和未来方向展望如下。
+
+\subsubsection{泛化能力增强}
+
+\begin{enumerate}
+\item \textbf{跨场景 DL-LPR 技术}：为解决不同结构化场景之间以及结构化与非结构化环境之间泛化能力有限的问题，跨场景位置识别研究致力于弥合这些差距。例如，Yu 等人[138]提出利用多模态信息融合的方法，通过充分利用可用数据提升模型表达位置特征的能力；Knights 等人[139]探索增量学习技术，增强模型对动态和未见场景的适应性与泛化能力。
+\item \textbf{面向非结构化场景的 DL-LPR 技术}：虽然大多数 DL-LPR 研究聚焦结构化环境，但沙漠、沼泽和地外地形等非结构化环境的重要性日益增长，需要专门研究。这在太空探索兴起以及自主系统需在恶劣偏远环境运行的背景下尤为重要。该方向的进展将改善 DL-LPR 在非结构化环境中的性能，并促进结构化与非结构化环境间的泛化。Knights 等人[135]在该方向做了开创性工作，从数据层面应对非结构化环境 DL-LPR 的挑战。
+\item \textbf{面向不同类型 LiDAR 数据的 DL-LPR 技术}：在位置识别任务中，构建特征数据库的 LiDAR 数据对于给定环境通常固定；但在特征检索时，查询帧可能由不同类型 LiDAR 系统采集。不同束数、视场和工作原理的 LiDAR 系统即使观测同一地点，也会产生不同分布的观测数据。若能对这些数据分布差异建模，可能可以将查询数据适配或变换为特征数据库的风格，从而增强模型跨不同 LiDAR 系统的泛化能力。有前景的方法包括域适应和生成对抗网络（GAN）。例如，Qiao 等人[140]使用域适应解决 LPR 问题，通过模拟数据训练、真实数据测试；Yin 等人[141, 142]使用 GAN 在毫米波雷达和 LiDAR 数据之间进行风格迁移，为跨传感器数据适配提供了有价值的见解。
+\end{enumerate}
+
+\subsubsection{鲁棒性提升}
+
+\begin{enumerate}
+\item \textbf{基于时序信息融合的 DL-LPR}：为缓解传感器安装位置和动态目标造成的遮挡，时序信息融合策略可增强模型鲁棒性。时序信息由不同时间、不同视角的观测组成，可减小遮挡对数据分布的影响，并解决单帧点云特征稀疏问题。研究[70, 71, 72]已证明这种融合策略在提升鲁棒性方面的有效性。
+\item \textbf{基于多模态信息融合的 DL-LPR}：为应对环境污染和传感器数据不完整等挑战，多模态融合策略可增强模型鲁棒性。多模态融合有两种形式：（1）结合单一传感器的不同模态，如 3D 点云相关的深度、强度、法向量和语义[33, 34, 68, 75, 85, 143]；（2）整合异构传感器数据，如结合 LiDAR、相机和毫米波雷达数据[138, 144, 145, 146]。然而，跨模态位置识别和模态间关系等问题仍是需要进一步探索的关键领域。
+\end{enumerate}
+
+\subsubsection{实时性能提升}
+
+\begin{enumerate}
+\item \textbf{DL-LPR 模型的轻量化设计}：为解决模型复杂度与可用计算资源的矛盾，可开发轻量级网络架构以提升实时性能。研究[59, 87]已在该方向取得进展，但仍需设计能在长期、大规模和动态任务中保持位置识别精度的轻量架构。
+\item \textbf{模型压缩技术在 DL-LPR 研究中的应用}：为平衡模型性能与实时能力，模型压缩技术可与轻量网络架构互补，使具有更优位置识别性能的大模型能够部署在移动机器人计算约束内。虽然模型压缩在 DL-LPR 中探索较少，但其在自然语言处理[147]和目标检测[148]等领域的成功应用表明，这可能是 DL-LPR 研究的有前景方向。
+\item \textbf{位置与地图的压缩表示}：为解决任务场景和持续时间扩展导致特征图规模增大的问题，位置和特征图的压缩表示可降低存储需求并提高实时性能。Wiesmann 等人[149]在该方向取得了初步进展，设计了用于点云压缩特征表示的神经网络模型，证明可以在降低内存需求的同时构建位置特征图，并仍满足性能和实时性约束。该研究方向具有很大发展潜力。
+\end{enumerate}
+
+% ======================================================================
+\section{结论}
+
+本文全面综述了 DL-LPR 技术的研究现状，聚焦基本概念、方法分类、关键组件、评价指标、挑战和新兴研究趋势。采用“由粗到细”的分类框架，从输入数据结构和模型网络架构两个视角对现有方法进行分类。综述不仅涵盖各类结构数据的生成技术，还深入分析了相应 DL-LPR 模型的网络架构，为未来研究提供了有价值的见解。
+
+展望未来，随着 DL-LPR 技术更广泛地应用，对泛化能力、鲁棒性和实时性能改进的需求将不断增长。深度学习和相关技术的持续演进将为模型设计提供新工具；多样化数据结构的探索将为场景特征提供多维度的洞察。因此，模型架构与输入数据结构的综合优化预计将成为未来 DL-LPR 技术发展的重点。
+
+% ======================================================================
+\section*{后记说明}
+\addcontentsline{toc}{section}{后记说明}
+本文为原文正文的中文翻译稿，保留了原文的章节结构、公式、表格和核心论述；原文中的图以图题占位方式保留，引用编号沿用原文（参考文献列表请参见原文 PDF）。编译时请使用 XeLaTeX。
+
+\end{document}
